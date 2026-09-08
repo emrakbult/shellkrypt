@@ -1,0 +1,240 @@
+SHELLKRYPT SOURCE LICENSE
+Version 1.0
+
+Copyright © 2026 Karvulas. All rights reserved.
+
+This is a source-available license. It is not an open-source license as
+defined by the Open Source Initiative.
+
+By copying, compiling, modifying, installing, or using the Software, You
+indicate that You have read and accept this License. If You do not accept it,
+do not exercise any rights granted by this License.
+
+1. DEFINITIONS
+
+"Licensor" means the copyright holder who publishes ShellKrypt under the
+name "Karvulas".
+
+"You" means the individual or legal entity exercising rights under this
+License.
+
+"Software" means ShellKrypt, including its first-party source code, object
+code, documentation, resources, and modifications. Software does not include
+Third-Party Materials or User Data.
+
+"Official Distribution" means a copy of the Software distributed directly
+by the Licensor or through a channel expressly authorized by the Licensor.
+
+"Permitted Use" means use by You for any lawful personal, educational,
+professional, commercial, or internal organizational purpose. If You are a
+legal entity, this includes use by personnel acting on Your behalf. Permitted
+Use does not include Distributing the Software or making the Software
+available for third-party use as a hosted, managed, or similar service.
+
+"Distribute" means to sell, license, sublicense, publish, share, transfer,
+provide, host for third-party use, or otherwise make the Software or a copy
+of it available to any third party, whether publicly or privately, in source
+or object form, modified or unmodified, and whether for payment or free of
+charge.
+
+"Contribution" means material intentionally submitted to the Licensor for
+possible inclusion in the Software.
+
+"Contributor" means an individual or legal entity whose Contribution has
+been accepted and incorporated into the Software.
+
+"Third-Party Materials" means software, fonts, icons, libraries, or other
+materials identified as being provided under separate license terms.
+
+"User Data" means vaults, records, configuration, content, and other data
+created or supplied by a user through use of the Software.
+
+2. LIMITED LICENSE GRANT
+
+Subject to continued compliance with this License, the Licensor grants You a
+limited, worldwide, non-exclusive, non-transferable, and non-sublicensable
+license to:
+
+a. view, download, and clone the source code;
+
+b. compile and run the Software for Permitted Use on devices that You own,
+   control, or are authorized to use;
+
+c. privately modify the source code and use the resulting build for Permitted
+   Use on devices that You own, control, or are authorized to use;
+
+d. create local copies, backups, and build artifacts reasonably necessary for
+   the activities permitted by this Section;
+
+e. install and use, for Permitted Use, an Official Distribution lawfully
+   obtained from the Licensor or an authorized distribution channel; and
+
+f. use a repository-hosting-service fork and modify, compile, and test the
+   source code solely to prepare and submit a Contribution to the Licensor,
+   provided that the fork is not used to publish a release, distribute
+   binaries, market a separate product, or enable use of the Software beyond
+   rights independently granted by the hosting service.
+
+No permission is granted except as expressly stated in this License.
+
+If the Software is hosted in a public repository, the hosting service's terms
+may independently grant limited rights to view or fork repository content
+through that service. Those rights arise solely from the hosting service's
+terms. This License does not restrict those independently granted rights and
+does not expand them into a right to distribute, release, rebrand, sell, or
+commercially distribute or provide the Software to third parties.
+
+3. RESTRICTIONS
+
+Except with the Licensor's separate prior written permission, You may not:
+
+a. Distribute the Software or any substantial portion of it, including Your
+   own builds or modified versions;
+
+b. sell, resell, rent, lease, lend, sublicense, monetize, or commercially
+   exploit the Software by providing copies of it or access to it to third
+   parties;
+
+c. publish or provide an alternative release, installer, package, repository,
+   mirror, download, hosted service, managed service, or other means by which
+   a third party can obtain or use the Software;
+
+d. use a fork or copy to rebrand, rename, repackage, or present the Software
+   as a separate product for distribution;
+
+e. grant or purport to grant any third party a right to use, distribute, or
+   commercially exploit the Software;
+
+f. remove, conceal, or alter copyright, license, attribution, or proprietary
+   notices; or
+
+g. use the ShellKrypt or Karvulas names, logos, or branding in a manner that
+   suggests sponsorship, endorsement, or official status.
+
+The restrictions above do not limit rights that cannot lawfully be restricted
+under applicable law.
+
+Sections 3(a)-(c) do not prohibit quoting or sharing short, non-substantial
+source-code excerpts reasonably necessary for criticism, review, education,
+technical discussion, bug or security reporting, or preparation of a
+Contribution. This exception does not permit excerpts that, individually or
+collectively, enable reconstruction of a substantial part of the Software, a
+functional build or substitute, or an alternative distribution. Applicable
+copyright and attribution notices must be preserved when reasonably
+practicable.
+
+4. CONTRIBUTIONS
+
+You may submit Contributions to the Licensor in accordance with the
+repository's CONTRIBUTING.md. A Contribution may be accepted only if the
+contributor agrees to the repository's Contributor License Agreement.
+
+The Contributor License Agreement governs the rights a contributor grants to
+the Licensor in a Contribution. This Source License governs the rights the
+Licensor grants to users of the Software, including Software containing an
+accepted Contribution. Accepting the Contributor License Agreement does not
+expand a contributor's rights to use or distribute the Software under this
+Source License.
+
+5. OFFICIAL DISTRIBUTIONS AND ALTERNATIVE TERMS
+
+An Official Distribution may be offered for a fee and may be accompanied by
+purchase, platform, or channel-specific terms. If those written terms conflict
+with this License, those terms control solely for the Official Distribution to
+which they apply.
+
+The Licensor may offer redistribution, hosting, OEM, support, or other
+additional rights or services under a separate written agreement. Nothing in
+this License requires the Licensor to provide source code, binaries, updates,
+support, or any particular distribution channel.
+
+No fee is required to exercise the rights in Section 2 using source code
+lawfully obtained under this License. An Official Distribution may be free or
+paid and may be used as provided by Section 2(e) and any applicable written
+terms. Payment for an Official Distribution does not grant redistribution,
+resale, hosting, sublicensing, or branding rights unless separate written
+terms expressly grant them.
+
+6. OWNERSHIP
+
+The Software is licensed, not sold. The Licensor retains all rights, title,
+and interest in the portions of the Software owned by the Licensor. Copyright
+in accepted Contributions remains with the respective contributors unless it
+is separately assigned. The copyright notice at the top of this License does
+not claim ownership of contributor-authored material.
+
+You retain any copyright You acquire in original material that You create and
+add through a permitted private modification. This does not grant You
+ownership of the underlying Software or permission to Distribute, sublicense,
+commercially exploit, or otherwise use the modified Software beyond the
+rights expressly granted by this License. All rights not expressly granted
+are reserved.
+
+This License does not claim ownership of User Data. You may copy, move,
+back up, export, or otherwise control Your User Data independently of the
+Software.
+
+7. THIRD-PARTY MATERIALS
+
+Third-Party Materials remain governed by their respective licenses. This
+License neither replaces those licenses nor restricts rights granted directly
+by their copyright holders. Relevant notices are identified in
+THIRD_PARTY_NOTICES.md and alongside the applicable materials.
+
+8. NAMES AND BRANDING
+
+No trademark or branding license is granted. You may use the ShellKrypt and
+Karvulas names only as reasonably necessary to identify the Software and
+describe its origin, without implying endorsement or official status.
+
+9. TERMINATION
+
+Your rights under this License terminate automatically if You breach its
+terms. Upon termination, You must stop exercising rights granted by this
+License and delete copies and modified versions made or received under this
+License, except copies whose retention is required by law. This does not
+require deletion of a repository-hosting-service fork or other copy that You
+are independently entitled to retain under the hosting service's terms or
+applicable law, but this License grants no continuing rights in that copy.
+Sections that by their nature should survive termination will survive,
+including ownership, disclaimers, and limitations of liability.
+
+10. DISCLAIMER OF WARRANTY
+
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE SOFTWARE IS PROVIDED
+"AS IS" AND "AS AVAILABLE", WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+WHETHER EXPRESS, IMPLIED, OR STATUTORY, INCLUDING WARRANTIES OF TITLE,
+NON-INFRINGEMENT, MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE,
+SECURITY, RELIABILITY, OR DATA PRESERVATION. YOU ARE SOLELY RESPONSIBLE FOR
+BACKING UP USER DATA AND EVALUATING WHETHER THE SOFTWARE IS APPROPRIATE FOR
+YOUR USE.
+
+11. LIMITATION OF LIABILITY
+
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE LICENSOR AND EACH
+CONTRIBUTOR WILL NOT BE LIABLE UNDER ANY LEGAL THEORY FOR ANY INDIRECT,
+INCIDENTAL, SPECIAL, EXEMPLARY, CONSEQUENTIAL, OR PUNITIVE DAMAGES, OR FOR
+LOSS OF DATA, CREDENTIALS, PROFITS, REVENUE, BUSINESS, OR GOODWILL, ARISING
+FROM OR RELATED TO THE SOFTWARE OR THIS LICENSE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGES.
+
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE COMBINED AGGREGATE
+LIABILITY OF THE LICENSOR AND ALL CONTRIBUTORS FOR ALL CLAIMS ARISING FROM OR
+RELATED TO THE SOFTWARE OR THIS LICENSE WILL NOT EXCEED THE AMOUNT YOU PAID
+FOR THE APPLICABLE COPY OF THE SOFTWARE DURING THE TWELVE MONTHS BEFORE THE
+EVENT GIVING RISE TO THE CLAIM.
+
+NOTHING IN THIS LICENSE EXCLUDES OR LIMITS LIABILITY TO THE EXTENT THAT SUCH
+LIABILITY CANNOT LAWFULLY BE EXCLUDED OR LIMITED.
+
+12. GENERAL
+
+If any provision of this License is held unenforceable, it will be limited or
+removed only to the minimum extent necessary, and the remaining provisions
+will remain in effect. A failure to enforce a provision is not a waiver. This
+License is the entire agreement concerning the rights granted here unless the
+Licensor and You enter into a separate written agreement.
+
+The Licensor may publish revised license versions for future releases. A new
+version does not retroactively change the license applied to a copy already
+received unless You agree to the new version.
