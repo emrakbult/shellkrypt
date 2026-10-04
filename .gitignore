@@ -3,6 +3,9 @@ bin/
 obj/
 artifacts/
 
+# Local project decisions
+/PROJECT_DECISIONS.md
+
 # IDE and user-specific files
 .vs/
 .vscode/
