@@ -2,7 +2,7 @@
 
 ## [ShellKrypt 0.0.6] - 04/10/2026
 
-## Add UUID binary codec and validation tests
+### Add UUID binary codec and validation tests
 
 - Encode and decode UUIDs using RFC 9562 byte order.
 - Reject UUID byte sequences that are not exactly 16 bytes long.
@@ -10,7 +10,7 @@
 
 ## [ShellKrypt 0.0.5] - 30/08/2026
 
-## feat(desktop): refine locked vault interactions
+### feat(desktop): refine locked vault interactions
 
 - add password visibility and Enter-key feedback
 - standardize unlock button hover and pressed states

@@ -6,15 +6,17 @@ their respective copyright holders and remain subject to their own licenses.
 Those third-party licenses are not replaced or restricted by the ShellKrypt
 Source License.
 
-This inventory reflects the dependencies currently resolved for the desktop
-project. Restore or publish output can vary by target platform. Before every
+This inventory records the declared desktop dependencies and the last-reviewed
+transitive dependencies. The transitive versions must be rechecked after
+restoring dependency updates. Restore or publish output can vary by target
+platform. Before every
 official binary distribution, the resolved graph and packaged assets for that
 exact target must be audited and all required notices must be shipped with the
 distribution.
 
 ## Runtime dependencies
 
-### Avalonia family 12.1.1
+### Avalonia family 12.1.3
 
 - Components: Avalonia, Avalonia.Desktop, Avalonia.FreeDesktop,
   Avalonia.FreeDesktop.AtSpi, Avalonia.HarfBuzz, Avalonia.Native,
@@ -160,8 +162,8 @@ notices have been reviewed again.
 ## Build, development, and test dependencies
 
 The repository also resolves Avalonia.BuildServices 11.3.2 and references
-Microsoft.NET.Test.Sdk 17.14.1, xUnit.net 2.9.3,
-xunit.runner.visualstudio 3.1.4, and Coverlet Collector 6.0.4. They are fetched
+Microsoft.NET.Test.Sdk 18.10.1, xUnit.net 2.9.3,
+xunit.runner.visualstudio 4.0.0, and Coverlet Collector 10.1.0. They are fetched
 separately through NuGet and are not intended to be included in ShellKrypt
 runtime distributions. Each remains governed by its package license. If any
 such component is packaged or redistributed, its applicable notices and
