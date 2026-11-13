@@ -1,5 +1,18 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.7] - 13/11/2026
+
+### Extend version vectors and add device identity loading
+
+- Merge version vectors using per-device maximum counters without modifying either source.
+- Load existing counters with positive-value validation and export independent dictionary snapshots.
+- Simplify causal comparison while preserving equality, dominance, and concurrency detection.
+- Add tests for merge isolation, conflict-resolution causality, counter import/export, and overflow protection.
+- Resolve the application data directory using the platform-specific .NET API.
+- Add the device identity JSON model and load existing device.json files with UUIDv4 validation.
+- Upgrade Avalonia packages to 12.1.5, Microsoft.NET.Test.Sdk to 18.11.0, and xunit.runner.visualstudio to 4.0.1.
+- Migrate tests to xUnit v3 package 4.0.2 while preserving VSTest execution and Coverlet compatibility.
+
 ## [ShellKrypt 0.0.6] - 04/10/2026
 
 ### Add UUID binary codec and validation tests

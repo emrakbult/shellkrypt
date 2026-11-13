@@ -4,6 +4,29 @@ public sealed class VersionVector
 {
     private readonly Dictionary<Guid, long> _counters = new();
 
+    public VersionVector()
+    {
+        
+    }
+
+    public VersionVector(IReadOnlyDictionary<Guid, long> counters)
+    {
+        ArgumentNullException.ThrowIfNull(counters);
+
+        foreach (var pair in counters)
+        {
+            if (pair.Value <= 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(counters),
+                    "Version counters must be positive."
+                );
+            }
+
+            _counters.Add(pair.Key, pair.Value);
+        }
+    }
+
     public long GetCounter(Guid deviceId)
     {
         return _counters.TryGetValue(deviceId, out long counter)
@@ -21,39 +44,51 @@ public sealed class VersionVector
     {
         ArgumentNullException.ThrowIfNull(other);
 
-        bool hasGreater = false;
-        bool hasSmaller = false;
+        var result = VersionVectorComparison.Equal;
 
         foreach (Guid deviceId in _counters.Keys.Union(other._counters.Keys))
         {
             long localCounter = GetCounter(deviceId);
             long otherCounter = other.GetCounter(deviceId);
 
-            if (localCounter > otherCounter)
-            {
-                hasGreater = true;
-            }
-            else if (localCounter < otherCounter)
-            {
-                hasSmaller = true;
-            }
+            if (localCounter == otherCounter)
+                continue;
 
-            if (hasGreater && hasSmaller)
-            {
+            var comparison = localCounter > otherCounter
+                ? VersionVectorComparison.Dominates
+                : VersionVectorComparison.DominatedBy;
+
+            if (result != VersionVectorComparison.Equal && result != comparison)
                 return VersionVectorComparison.Concurrent;
-            }
+
+            result = comparison;
         }
 
-        if (hasGreater)
+        return result;
+    }
+
+    public VersionVector Merge(VersionVector other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+
+        var merged = new VersionVector();
+
+        foreach (Guid deviceId in _counters.Keys.Union(other._counters.Keys))
         {
-            return VersionVectorComparison.Dominates;
+            long localCounter = GetCounter(deviceId);
+            long otherCounter = other.GetCounter(deviceId);
+
+            merged._counters[deviceId] = Math.Max(
+                localCounter,
+                otherCounter
+            );
         }
 
-        if (hasSmaller)
-        {
-            return VersionVectorComparison.DominatedBy;
-        }
+        return merged;
+    }
 
-        return VersionVectorComparison.Equal;
+    public Dictionary<Guid, long> ToDictionary()
+    {
+        return new Dictionary<Guid, long>(_counters);
     }
 }
