@@ -6,10 +6,13 @@ namespace ShellKrypt.Desktop.Storage;
 public sealed class DeviceIdentityStore
 {
     private readonly string _filePath;
+    private readonly string _directoryPath;
 
     public DeviceIdentityStore(string directoryPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directoryPath);
+
+        _directoryPath = directoryPath;
 
         _filePath = Path.Combine(directoryPath, "device.json");
     }
@@ -33,6 +36,27 @@ public sealed class DeviceIdentityStore
                 "The device identity must be a valid UUIDv4"
             );
         }
+
+        return identity;
+    }
+
+    public DeviceIdentity Create()
+    {
+        Directory.CreateDirectory(_directoryPath);
+
+        var identity = new DeviceIdentity
+        {
+            DeviceId = Guid.NewGuid()
+        };
+
+        using FileStream stream = new FileStream(
+            _filePath,
+            FileMode.CreateNew,
+            FileAccess.Write,
+            FileShare.None);
+
+        JsonSerializer.Serialize(stream, identity);
+        stream.Flush(flushToDisk: true);
 
         return identity;
     }

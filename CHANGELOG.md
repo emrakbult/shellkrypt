@@ -1,5 +1,18 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.8] - 13/11/2026
+
+### Add device identity creation and storage tests
+
+- Generate UUIDv4 device identities and persist them as JSON.
+- Create missing application data directories and flush identity data to disk.
+- Use exclusive file creation to prevent overwriting existing identity files.
+- Test loading valid identities and rejecting missing files, malformed JSON, missing fields, and invalid UUIDs.
+- Verify rejected files remain unchanged and newly created identities can be loaded by another store instance.
+- Test overwrite protection for empty, malformed, and valid existing files.
+- Switch to xunit.v3.mtp-off 4.0.2 to resolve the .NET 10 test runner conflict while retaining VSTest and Coverlet support.
+- Remove the ineffective TestingPlatformDotnetTestSupport setting and update the dependency notice.
+
 ## [ShellKrypt 0.0.7] - 13/11/2026
 
 ### Extend version vectors and add device identity loading

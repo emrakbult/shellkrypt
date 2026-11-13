@@ -201,7 +201,7 @@ notices have been reviewed again.
 ## Build, development, and test dependencies
 
 The repository also resolves Avalonia.BuildServices 11.3.2 and references
-Microsoft.NET.Test.Sdk 18.11.0, xUnit.net v3 (`xunit.v3` package 4.0.2),
+Microsoft.NET.Test.Sdk 18.11.0, xUnit.net v3 (`xunit.v3.mtp-off` package 4.0.2),
 xunit.runner.visualstudio 4.0.1, and Coverlet Collector 10.1.0. They are fetched
 separately through NuGet and are not intended to be included in ShellKrypt
 runtime distributions. Each remains governed by its package license. If any
