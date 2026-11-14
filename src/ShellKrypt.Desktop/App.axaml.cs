@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -17,11 +18,29 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            string directoryPath = AppDataPaths.GetDirectoryPath();
+            try
+            {
+                string directoryPath = AppDataPaths.GetDirectoryPath();
 
-            var store = new DeviceIdentityStore(directoryPath);
-            DeviceIdentity = store.LoadOrCreate();
-            
+                var store = new DeviceIdentityStore(directoryPath);
+                DeviceIdentity = store.LoadOrCreate();
+            }
+            catch (Exception exception) when (
+                exception is JsonException
+                or InvalidDataException
+                or IOException
+                or UnauthorizedAccessException
+                or InvalidOperationException)
+            {
+                desktop.MainWindow = new StartupErrorWindow(
+                    "ShellKrypt could not load or create its device identity."
+                    + "\n\n"
+                    + exception.Message);
+
+                base.OnFrameworkInitializationCompleted();
+                return;
+            }
+
             desktop.MainWindow = new MainWindow();
         }
 

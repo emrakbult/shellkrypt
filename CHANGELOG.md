@@ -1,5 +1,16 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.10] - 14/11/2026
+
+### Show startup errors when device identity initialization fails
+
+- Add a dedicated startup error window with wrapped messages and a Close button supporting Enter.
+- Catch expected JSON, identity validation, file access, and application data path errors during initialization.
+- Display the failure reason instead of opening the main window when identity initialization fails.
+- Keep main window construction outside the identity error handler.
+- Add a parameterless window constructor for XAML runtime loading and chain message initialization through it.
+- Reuse application-wide window and text styles without changing the normal startup interface.
+
 ## [ShellKrypt 0.0.9] - 14/11/2026
 
 ### Initialize persistent device identity during application startup
