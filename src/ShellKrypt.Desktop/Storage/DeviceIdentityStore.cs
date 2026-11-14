@@ -60,4 +60,18 @@ public sealed class DeviceIdentityStore
 
         return identity;
     }
+
+    public DeviceIdentity LoadOrCreate()
+    {
+        Directory.CreateDirectory(_directoryPath);
+
+        try
+        {
+            return Load();
+        }
+        catch (FileNotFoundException)
+        {
+            return Create();
+        }
+    }
 }

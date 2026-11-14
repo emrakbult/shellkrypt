@@ -1,5 +1,16 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.9] - 14/11/2026
+
+### Initialize persistent device identity during application startup
+
+- Add LoadOrCreate to load existing identities and create a new identity only when device.json is missing.
+- Ensure the application data directory exists before loading the identity.
+- Initialize device identity before creating the main window and retain it in the App instance.
+- Preserve malformed JSON and invalid identity files instead of replacing them.
+- Add tests for first-run creation, identity reuse across store instances, and unchanged existing file contents.
+- Verify malformed JSON and invalid identities propagate errors without generating replacement identities.
+
 ## [ShellKrypt 0.0.8] - 13/11/2026
 
 ### Add device identity creation and storage tests

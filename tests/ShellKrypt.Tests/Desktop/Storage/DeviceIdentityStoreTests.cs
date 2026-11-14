@@ -161,4 +161,84 @@ public sealed class DeviceIdentityStoreTests
             directory.Delete(recursive: true);
         }
     }
+
+    [Fact]
+    public void LoadOrCreatePersistsAndReusesIdentity()
+    {
+        DirectoryInfo directory =
+            Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+
+        try
+        {
+            string dataDirectory =
+                Path.Combine(directory.FullName, "app-data");
+
+            var firstStore = new DeviceIdentityStore(dataDirectory);
+            DeviceIdentity first = firstStore.LoadOrCreate();
+
+            string filePath = Path.Combine(dataDirectory, "device.json");
+            string originalContents = File.ReadAllText(filePath);
+
+            var secondStore = new DeviceIdentityStore(dataDirectory);
+            DeviceIdentity second = secondStore.LoadOrCreate();
+
+            Assert.NotEqual(Guid.Empty, first.DeviceId);
+            Assert.Equal(first.DeviceId, second.DeviceId);
+            Assert.Equal(originalContents, File.ReadAllText(filePath));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("{")]
+    public void LoadOrCreateRejectsInvalidJsonWithoutReplacingFile(string json)
+    {
+        DirectoryInfo directory =
+            Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+
+        try
+        {
+            string filePath = Path.Combine(directory.FullName, "device.json");
+            File.WriteAllText(filePath, json);
+
+            var store = new DeviceIdentityStore(directory.FullName);
+
+            Assert.Throws<JsonException>(() => store.LoadOrCreate());
+
+            Assert.Equal(json, File.ReadAllText(filePath));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("""{"device_id":"00000000-0000-0000-0000-000000000000"}""")]
+    public void LoadOrCreateRejectsInvalidIdentityWithoutReplacingFile(string json)
+    {
+        DirectoryInfo directory =
+            Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+
+        try
+        {
+            string filePath = Path.Combine(directory.FullName, "device.json");
+            File.WriteAllText(filePath, json);
+
+            var store = new DeviceIdentityStore(directory.FullName);
+
+            Assert.Throws<InvalidDataException>(() => store.LoadOrCreate());
+
+            Assert.Equal(json, File.ReadAllText(filePath));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
 }
