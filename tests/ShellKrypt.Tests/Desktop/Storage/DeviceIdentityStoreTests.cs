@@ -39,8 +39,7 @@ public sealed class DeviceIdentityStoreTests
     [Fact]
     public void LoadThrowsWhenFileDoesNotExist()
     {
-        DirectoryInfo directory =
-            Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
 
         try
         {
@@ -62,8 +61,7 @@ public sealed class DeviceIdentityStoreTests
     [InlineData("""{"device_id":"abc"}""")]
     public void LoadRejectsInvalidJsonWithoutChangingFile(string json)
     {
-        DirectoryInfo directory =
-            Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
 
         try
         {
@@ -73,7 +71,6 @@ public sealed class DeviceIdentityStoreTests
             var store = new DeviceIdentityStore(directory.FullName);
 
             Assert.Throws<JsonException>(() => store.Load());
-
             Assert.Equal(json, File.ReadAllText(filePath));
         }
         finally
@@ -89,8 +86,7 @@ public sealed class DeviceIdentityStoreTests
     [InlineData("""{"device_id":"00112233-4455-4677-0899-aabbccddeeff"}""")]
     public void LoadRejectsInvalidIdentityWithoutChangingFile(string json)
     {
-        DirectoryInfo directory =
-            Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
 
         try
         {
@@ -100,7 +96,6 @@ public sealed class DeviceIdentityStoreTests
             var store = new DeviceIdentityStore(directory.FullName);
 
             Assert.Throws<InvalidDataException>(() => store.Load());
-
             Assert.Equal(json, File.ReadAllText(filePath));
         }
         finally
@@ -112,13 +107,11 @@ public sealed class DeviceIdentityStoreTests
     [Fact]
     public void CreatePersistsIdentityAndCreatesMissingDirectory()
     {
-        DirectoryInfo directory =
-            Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
 
         try
         {
-            string dataDirectory =
-                Path.Combine(directory.FullName, "app-data");
+            string dataDirectory = Path.Combine(directory.FullName, "app-data");
 
             var store = new DeviceIdentityStore(dataDirectory);
 
@@ -129,6 +122,7 @@ public sealed class DeviceIdentityStoreTests
 
             Assert.NotEqual(Guid.Empty, created.DeviceId);
             Assert.Equal(created.DeviceId, loaded.DeviceId);
+            Assert.Empty(Directory.GetFiles(dataDirectory, "device.*.tmp"));
         }
         finally
         {
@@ -142,8 +136,7 @@ public sealed class DeviceIdentityStoreTests
     [InlineData("""{"device_id":"00112233-4455-4677-8899-aabbccddeeff"}""")]
     public void CreateDoesNotOverwriteExistingFile(string originalContents)
     {
-        DirectoryInfo directory =
-            Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
 
         try
         {
@@ -153,8 +146,8 @@ public sealed class DeviceIdentityStoreTests
             var store = new DeviceIdentityStore(directory.FullName);
 
             Assert.Throws<IOException>(() => store.Create());
-
             Assert.Equal(originalContents, File.ReadAllText(filePath));
+            Assert.Empty(Directory.GetFiles(directory.FullName, "device.*.tmp"));
         }
         finally
         {
@@ -165,13 +158,11 @@ public sealed class DeviceIdentityStoreTests
     [Fact]
     public void LoadOrCreatePersistsAndReusesIdentity()
     {
-        DirectoryInfo directory =
-            Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
 
         try
         {
-            string dataDirectory =
-                Path.Combine(directory.FullName, "app-data");
+            string dataDirectory = Path.Combine(directory.FullName, "app-data");
 
             var firstStore = new DeviceIdentityStore(dataDirectory);
             DeviceIdentity first = firstStore.LoadOrCreate();
@@ -197,8 +188,7 @@ public sealed class DeviceIdentityStoreTests
     [InlineData("{")]
     public void LoadOrCreateRejectsInvalidJsonWithoutReplacingFile(string json)
     {
-        DirectoryInfo directory =
-            Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
 
         try
         {
@@ -208,7 +198,6 @@ public sealed class DeviceIdentityStoreTests
             var store = new DeviceIdentityStore(directory.FullName);
 
             Assert.Throws<JsonException>(() => store.LoadOrCreate());
-
             Assert.Equal(json, File.ReadAllText(filePath));
         }
         finally
@@ -222,8 +211,7 @@ public sealed class DeviceIdentityStoreTests
     [InlineData("""{"device_id":"00000000-0000-0000-0000-000000000000"}""")]
     public void LoadOrCreateRejectsInvalidIdentityWithoutReplacingFile(string json)
     {
-        DirectoryInfo directory =
-            Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
 
         try
         {
@@ -233,7 +221,6 @@ public sealed class DeviceIdentityStoreTests
             var store = new DeviceIdentityStore(directory.FullName);
 
             Assert.Throws<InvalidDataException>(() => store.LoadOrCreate());
-
             Assert.Equal(json, File.ReadAllText(filePath));
         }
         finally

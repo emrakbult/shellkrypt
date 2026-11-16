@@ -49,16 +49,32 @@ public sealed class DeviceIdentityStore
             DeviceId = Guid.NewGuid()
         };
 
-        using FileStream stream = new FileStream(
-            _filePath,
+        string temporaryPath = Path.Combine(
+            _directoryPath,
+            $"device.{Guid.NewGuid():N}.tmp");
+
+        var stream = new FileStream(
+            temporaryPath,
             FileMode.CreateNew,
             FileAccess.Write,
             FileShare.None);
 
-        JsonSerializer.Serialize(stream, identity);
-        stream.Flush(flushToDisk: true);
+        try
+        {
+            using (stream)
+            {
+                JsonSerializer.Serialize(stream, identity);
+                stream.Flush(flushToDisk: true);
+            }
 
-        return identity;
+            File.Move(temporaryPath, _filePath, overwrite: false);
+
+            return identity;
+        }
+        finally
+        {
+            File.Delete(temporaryPath);
+        }
     }
 
     public DeviceIdentity LoadOrCreate()

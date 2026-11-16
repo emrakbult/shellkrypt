@@ -1,5 +1,14 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.11] - 16/11/2026
+
+### Use temporary files for device identity creation and add vault registry entries
+
+- Serialize, flush, and close a temporary file before moving it to device.json.
+- Move the completed file with overwrite disabled and clean up temporary files in a finally block.
+- Extend creation tests to verify temporary file cleanup after success and failure.
+- Add VaultRegistryEntry with required vault_id and vault_path JSON properties.
+
 ## [ShellKrypt 0.0.10] - 14/11/2026
 
 ### Show startup errors when device identity initialization fails
