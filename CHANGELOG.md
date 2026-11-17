@@ -1,5 +1,14 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.12] - 17/11/2026
+
+### Add vault registry loading and validation
+
+- Load vault registry entries from the vaults.json array.
+- Reject null entries, invalid UUIDv4 identities, empty or relative paths, and duplicate vault identities.
+- Add tests for reading single and multiple entries and rejecting duplicate identities without modifying the file.
+- Rename DeviceIdentity to DeviceIdentityEntry and update application, storage, and test references.
+
 ## [ShellKrypt 0.0.11] - 16/11/2026
 
 ### Use temporary files for device identity creation and add vault registry entries

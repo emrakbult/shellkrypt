@@ -9,7 +9,7 @@ namespace ShellKrypt.Desktop;
 
 public partial class App : Application
 {
-    public DeviceIdentity? DeviceIdentity { get; private set; }
+    public DeviceIdentityEntry? DeviceIdentity { get; private set; }
 
     public override void Initialize()
         => AvaloniaXamlLoader.Load(this);

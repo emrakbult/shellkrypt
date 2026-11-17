@@ -17,12 +17,12 @@ public sealed class DeviceIdentityStore
         _filePath = Path.Combine(directoryPath, "device.json");
     }
 
-    public DeviceIdentity Load()
+    public DeviceIdentityEntry Load()
     {
         using FileStream stream = File.OpenRead(_filePath);
 
-        DeviceIdentity identity =
-            JsonSerializer.Deserialize<DeviceIdentity>(stream)
+        DeviceIdentityEntry identity =
+            JsonSerializer.Deserialize<DeviceIdentityEntry>(stream)
             ?? throw new InvalidDataException(
                 "The device identity file must contain an object."
             );
@@ -40,11 +40,11 @@ public sealed class DeviceIdentityStore
         return identity;
     }
 
-    public DeviceIdentity Create()
+    public DeviceIdentityEntry Create()
     {
         Directory.CreateDirectory(_directoryPath);
 
-        var identity = new DeviceIdentity
+        var identity = new DeviceIdentityEntry
         {
             DeviceId = Guid.NewGuid()
         };
@@ -77,7 +77,7 @@ public sealed class DeviceIdentityStore
         }
     }
 
-    public DeviceIdentity LoadOrCreate()
+    public DeviceIdentityEntry LoadOrCreate()
     {
         Directory.CreateDirectory(_directoryPath);
 

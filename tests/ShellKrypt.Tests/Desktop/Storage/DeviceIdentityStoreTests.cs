@@ -25,7 +25,7 @@ public sealed class DeviceIdentityStoreTests
 
             var store = new DeviceIdentityStore(directory.FullName);
 
-            DeviceIdentity identity = store.Load();
+            DeviceIdentityEntry identity = store.Load();
 
             Assert.Equal(expectedId, identity.DeviceId);
         }
@@ -115,10 +115,10 @@ public sealed class DeviceIdentityStoreTests
 
             var store = new DeviceIdentityStore(dataDirectory);
 
-            DeviceIdentity created = store.Create();
+            DeviceIdentityEntry created = store.Create();
 
             var anotherStore = new DeviceIdentityStore(dataDirectory);
-            DeviceIdentity loaded = anotherStore.Load();
+            DeviceIdentityEntry loaded = anotherStore.Load();
 
             Assert.NotEqual(Guid.Empty, created.DeviceId);
             Assert.Equal(created.DeviceId, loaded.DeviceId);
@@ -165,13 +165,13 @@ public sealed class DeviceIdentityStoreTests
             string dataDirectory = Path.Combine(directory.FullName, "app-data");
 
             var firstStore = new DeviceIdentityStore(dataDirectory);
-            DeviceIdentity first = firstStore.LoadOrCreate();
+            DeviceIdentityEntry first = firstStore.LoadOrCreate();
 
             string filePath = Path.Combine(dataDirectory, "device.json");
             string originalContents = File.ReadAllText(filePath);
 
             var secondStore = new DeviceIdentityStore(dataDirectory);
-            DeviceIdentity second = secondStore.LoadOrCreate();
+            DeviceIdentityEntry second = secondStore.LoadOrCreate();
 
             Assert.NotEqual(Guid.Empty, first.DeviceId);
             Assert.Equal(first.DeviceId, second.DeviceId);
