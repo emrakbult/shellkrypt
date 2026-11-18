@@ -6,23 +6,18 @@ namespace ShellKrypt.Desktop.Storage;
 public sealed class VaultRegistryStore
 {
     private readonly string _filePath;
+    private readonly string _directoryPath;
 
     public VaultRegistryStore(string directoryPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directoryPath);
 
+        _directoryPath = directoryPath;
         _filePath = Path.Combine(directoryPath, "vaults.json");
     }
 
-    public List<VaultRegistryEntry> Load()
+    private static void ValidateEntries(IEnumerable<VaultRegistryEntry> entries)
     {
-        using FileStream stream = File.OpenRead(_filePath);
-
-        List<VaultRegistryEntry> entries =
-            JsonSerializer.Deserialize<List<VaultRegistryEntry>>(stream)
-            ?? throw new InvalidDataException(
-                "The vault registry file must contain an array.");
-
         var vaultIds = new HashSet<Guid>();
 
         foreach (VaultRegistryEntry entry in entries)
@@ -55,7 +50,67 @@ public sealed class VaultRegistryStore
                     "The vault registry must not contain duplicate vault identities.");
             }
         }
+    }
+
+    public List<VaultRegistryEntry> Load()
+    {
+        using FileStream stream = File.OpenRead(_filePath);
+
+        List<VaultRegistryEntry> entries =
+            JsonSerializer.Deserialize<List<VaultRegistryEntry>>(stream)
+            ?? throw new InvalidDataException(
+                "The vault registry file must contain an array.");
+
+        ValidateEntries(entries);
 
         return entries;
+    }
+
+    public List<VaultRegistryEntry> LoadOrEmpty()
+    {
+        try
+        {
+            return Load();
+        }
+        catch (Exception exception) when (
+            exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return [];
+        }
+    }
+
+    public void Save(IReadOnlyList<VaultRegistryEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+
+        VaultRegistryEntry[] snapshot = entries.ToArray();
+        ValidateEntries(snapshot);
+
+        Directory.CreateDirectory(_directoryPath);
+
+        string temporaryPath = Path.Combine(
+            _directoryPath,
+            $"vaults.{Guid.NewGuid():N}.tmp");
+
+        var stream = new FileStream(
+            temporaryPath,
+            FileMode.CreateNew,
+            FileAccess.Write,
+            FileShare.None);
+
+        try
+        {
+            using (stream)
+            {
+                JsonSerializer.Serialize(stream, snapshot);
+                stream.Flush(flushToDisk: true);
+            }
+
+            File.Move(temporaryPath, _filePath, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temporaryPath);
+        }
     }
 }

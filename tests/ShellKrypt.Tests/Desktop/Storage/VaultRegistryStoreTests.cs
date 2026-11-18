@@ -127,4 +127,122 @@ public sealed class VaultRegistryStoreTests
             directory.Delete(recursive: true);
         }
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("{")]
+    [InlineData("{}")]
+    [InlineData("[{}]")]
+    [InlineData("""[{"vault_id":"abc","vault_path":"unused"}]""")]
+    public void LoadRejectsInvalidJsonWithoutChangingFile(string json)
+    {
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+
+        try
+        {
+            string filePath = Path.Combine(directory.FullName, "vaults.json");
+
+            File.WriteAllText(filePath, json);
+
+            var store = new VaultRegistryStore(directory.FullName);
+
+            Assert.Throws<JsonException>(() => store.Load());
+
+            Assert.Equal(json, File.ReadAllText(filePath));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("00000000-0000-0000-0000-000000000000")]
+    [InlineData("00112233-4455-7677-8899-aabbccddeeff")]
+    [InlineData("00112233-4455-4677-0899-aabbccddeeff")]
+    public void LoadRejectsInvalidVaultIdentityWithoutChangingFile(string vaultId)
+    {
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+
+        try
+        {
+            string filePath = Path.Combine(directory.FullName, "vaults.json");
+            string vaultPath = Path.Combine(directory.FullName, "personal.skvault");
+
+            string json = JsonSerializer.Serialize(new[]
+            {
+            new { vault_id = vaultId, vault_path = vaultPath }
+        });
+
+            File.WriteAllText(filePath, json);
+
+            var store = new VaultRegistryStore(directory.FullName);
+
+            Assert.Throws<InvalidDataException>(() => store.Load());
+            Assert.Equal(json, File.ReadAllText(filePath));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LoadOrEmptyReturnsEmptyListWhenRegistryIsMissing(bool directoryExists)
+    {
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+
+        try
+        {
+            string dataDirectory = Path.Combine(directory.FullName, "app-data");
+
+            if (directoryExists)
+            {
+                Directory.CreateDirectory(dataDirectory);
+            }
+
+            var store = new VaultRegistryStore(dataDirectory);
+
+            List<VaultRegistryEntry> entries = store.LoadOrEmpty();
+
+            Assert.Empty(entries);
+            Assert.False(File.Exists(Path.Combine(dataDirectory, "vaults.json")));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void SaveCreatesRegistryAndPersistsEntry()
+    {
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+
+        try
+        {
+            string dataDirectory = Path.Combine(directory.FullName, "app-data");
+
+            var expected = new VaultRegistryEntry
+            {
+                VaultId = Guid.Parse("00112233-4455-4677-8899-aabbccddeeff"),
+                VaultPath = Path.Combine(directory.FullName, "personal.skvault")
+            };
+
+            var store = new VaultRegistryStore(dataDirectory);
+            store.Save([expected]);
+
+            var anotherStore = new VaultRegistryStore(dataDirectory);
+            VaultRegistryEntry loaded = Assert.Single(anotherStore.Load());
+
+            Assert.Equal(expected.VaultId, loaded.VaultId);
+            Assert.Equal(expected.VaultPath, loaded.VaultPath);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
 }

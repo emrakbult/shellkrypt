@@ -1,5 +1,14 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.13] - 18/11/2026
+
+### Add vault registry saving and first-run loading
+
+- Return an empty vault list when vaults.json or its directory is missing.
+- Use the same validation rules when loading and saving registry entries.
+- Create the data directory as needed, write and flush the registry to a temporary file, then move it into place and clean up.
+- Add tests for missing registry files, malformed JSON, invalid UUIDv4 identities, and reading back saved entries.
+
 ## [ShellKrypt 0.0.12] - 17/11/2026
 
 ### Add vault registry loading and validation
