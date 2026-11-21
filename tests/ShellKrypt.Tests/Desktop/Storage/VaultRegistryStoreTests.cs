@@ -245,4 +245,41 @@ public sealed class VaultRegistryStoreTests
             directory.Delete(recursive: true);
         }
     }
+
+    [Fact]
+    public void SaveReplacesExistingRegistryContents()
+    {
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+
+        try
+        {
+            Guid vaultId = Guid.NewGuid();
+
+            var original = new VaultRegistryEntry
+            {
+                VaultId = vaultId,
+                VaultPath = Path.Combine(directory.FullName, "personal.skvault")
+            };
+
+            var updated = new VaultRegistryEntry
+            {
+                VaultId = vaultId,
+                VaultPath = Path.Combine(directory.FullName, "moved", "personal.skvault")
+            };
+
+            var store = new VaultRegistryStore(directory.FullName);
+
+            store.Save([original]);
+            store.Save([updated]);
+
+            VaultRegistryEntry loaded = Assert.Single(store.Load());
+
+            Assert.Equal(vaultId, loaded.VaultId);
+            Assert.Equal(updated.VaultPath, loaded.VaultPath);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
 }

@@ -21,7 +21,7 @@ notices are not replaced or restricted by ShellKrypt's license. The copyright
 notice above does not claim ownership of third-party or contributor-authored
 material.
 
-This inventory records the declared desktop dependencies and the last-reviewed
+This inventory records the declared runtime dependencies and the last-reviewed
 transitive dependencies. The transitive versions must be rechecked after
 restoring dependency updates. Restore or publish output can vary by target
 platform. Before every binary distribution, the resolved graph and packaged
@@ -48,7 +48,7 @@ that any name or logo is a registered trademark.
 
 ## Runtime dependencies
 
-### Avalonia family 12.1.5
+### Avalonia family 12.1.6
 
 - Components: Avalonia, Avalonia.Desktop, Avalonia.FreeDesktop,
   Avalonia.FreeDesktop.AtSpi, Avalonia.HarfBuzz, Avalonia.Native,
@@ -63,6 +63,12 @@ that any name or logo is a registered trademark.
 - Copyright: .NET Foundation and Contributors
 - License: MIT
 - Source: <https://github.com/CommunityToolkit/dotnet>
+
+### System.Formats.Cbor 11.0.0
+
+- Copyright: .NET Foundation and Contributors
+- License: MIT
+- Source: <https://github.com/dotnet/runtime/tree/v11.0.0/src/libraries/System.Formats.Cbor>
 
 ### SkiaSharp 3.119.4 and native assets
 
@@ -201,8 +207,8 @@ notices have been reviewed again.
 ## Build, development, and test dependencies
 
 The repository also resolves Avalonia.BuildServices 11.3.2 and references
-Microsoft.NET.Test.Sdk 18.11.0, xUnit.net v3 (`xunit.v3.mtp-off` package 4.0.2),
-xunit.runner.visualstudio 4.0.1, and Coverlet Collector 10.1.0. They are fetched
+Microsoft.NET.Test.Sdk 18.12.0, xUnit.net v3 (`xunit.v3.mtp-off` package 4.0.3),
+xunit.runner.visualstudio 4.0.1, and Coverlet Collector 10.1.1. They are fetched
 separately through NuGet and are not intended to be included in ShellKrypt
 runtime distributions. Each remains governed by its package license. If any
 such component is packaged or redistributed, its applicable notices and

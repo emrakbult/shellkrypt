@@ -1,5 +1,18 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.14] - 21/11/2026
+
+### Add the V1 vault header format and update dependencies
+
+- Read and write the 4096-byte SKVAULT1 header with big-endian length fields and zero padding.
+- Validate the file signature, header size, and metadata length before extracting metadata from disk.
+- Model public vault metadata, Argon2id parameters, and wrapped key information.
+- Add System.Formats.Cbor 11.0.0 to the vault project.
+- Test the V1 byte layout, invalid metadata lengths, file-based metadata reads, and replacement of existing registry contents.
+- Update Avalonia to 12.1.6, Coverlet Collector to 10.1.1, Microsoft.NET.Test.Sdk to 18.12.0, and xUnit v3 to 4.0.3.
+- Update third-party notices to reflect the dependency changes.
+
+
 ## [ShellKrypt 0.0.13] - 18/11/2026
 
 ### Add vault registry saving and first-run loading
