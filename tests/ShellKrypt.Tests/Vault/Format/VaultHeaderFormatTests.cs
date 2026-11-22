@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using ShellKrypt.Vault.Format;
 using Xunit;
 
@@ -8,19 +9,23 @@ public sealed class VaultHeaderFormatTests
     [Fact]
     public void CreateHeaderWritesExpectedV1Layout()
     {
-        byte[] metadata = [0xA1, 0x01, 0x02];
+        VaultPublicMetadata metadata = CreateSampleMetadata();
+        byte[] expectedMetadata = VaultMetadataCodec.Encode(metadata);
 
-        byte[] expectedPrefix = Convert.FromHexString(
+        byte[] expectedSignatureAndSize = Convert.FromHexString(
             "534B5641554C5431" + // SKVAULT1
-            "00001000" +         // 4096 byte başlık
-            "00000003");         // 3 byte metadata
+            "00001000");        // 4096 byte başlık
 
         byte[] header = VaultHeaderFormat.CreateHeader(metadata);
+        int metadataEnd = 16 + expectedMetadata.Length;
 
         Assert.Equal(4096, header.Length);
-        Assert.Equal(expectedPrefix, header[..16]);
-        Assert.Equal(metadata, header[16..19]);
-        Assert.All(header[19..], value => Assert.Equal((byte)0, value));
+        Assert.Equal(expectedSignatureAndSize, header[..12]);
+        Assert.Equal(
+            (uint)expectedMetadata.Length,
+            BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(12, 4)));
+        Assert.Equal(expectedMetadata, header[16..metadataEnd]);
+        Assert.All(header[metadataEnd..], value => Assert.Equal((byte)0, value));
     }
 
     [Theory]
@@ -28,7 +33,7 @@ public sealed class VaultHeaderFormatTests
     [InlineData("00000FF1")] // 4081 byte
     public void ReadMetadataRejectsInvalidDeclaredLength(string encodedLength)
     {
-        byte[] header = VaultHeaderFormat.CreateHeader([0xA1, 0x01, 0x02]);
+        byte[] header = VaultHeaderFormat.CreateHeader(CreateSampleMetadata());
 
         byte[] lengthBytes = Convert.FromHexString(encodedLength);
         lengthBytes.CopyTo(header, 12);
@@ -47,7 +52,8 @@ public sealed class VaultHeaderFormatTests
         try
         {
             string path = Path.Combine(directory.FullName, "test.skvault");
-            byte[] metadata = [0xA1, 0x01, 0x02];
+            VaultPublicMetadata metadata = CreateSampleMetadata();
+            byte[] expectedMetadata = VaultMetadataCodec.Encode(metadata);
             byte[] header = VaultHeaderFormat.CreateHeader(metadata);
 
             using (FileStream file = File.Create(path))
@@ -58,11 +64,30 @@ public sealed class VaultHeaderFormatTests
 
             byte[] result = VaultHeaderFormat.ReadMetadataFromFile(path);
 
-            Assert.Equal(metadata, result);
+            Assert.Equal(expectedMetadata, result);
         }
         finally
         {
             directory.Delete(recursive: true);
         }
+    }
+
+    private static VaultPublicMetadata CreateSampleMetadata()
+    {
+        return new VaultPublicMetadata
+        {
+            VaultId = Guid.Parse("00112233-4455-4677-8899-aabbccddeeff"),
+            SchemaVersion = 1,
+            Name = "Sample vault",
+            KdfParameters = new Argon2idParameters
+            {
+                Salt = new byte[16],
+                MemoryCostKiB = 65536,
+                Iterations = 3,
+                Parallelism = 2
+            },
+            KeyWrapAlgorithm = "AES-256-KWP",
+            WrappedVaultKey = new byte[40]
+        };
     }
 }

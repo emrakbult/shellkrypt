@@ -1,5 +1,15 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.15] - 22/11/2026
+
+### Encode and decode V1 vault metadata with CBOR
+
+- Serialize all ten public metadata fields in canonical CBOR order.
+- Validate the expected field names, UUID byte length, and absence of trailing data when decoding.
+- Simplify header creation to accept VaultPublicMetadata and encode it internally.
+- Read public metadata directly from a .skvault file into a typed object.
+- Add a metadata round-trip test and adapt the existing header tests to the typed API.
+
 ## [ShellKrypt 0.0.14] - 21/11/2026
 
 ### Add the V1 vault header format and update dependencies
@@ -11,7 +21,6 @@
 - Test the V1 byte layout, invalid metadata lengths, file-based metadata reads, and replacement of existing registry contents.
 - Update Avalonia to 12.1.6, Coverlet Collector to 10.1.1, Microsoft.NET.Test.Sdk to 18.12.0, and xUnit v3 to 4.0.3.
 - Update third-party notices to reflect the dependency changes.
-
 
 ## [ShellKrypt 0.0.13] - 18/11/2026
 

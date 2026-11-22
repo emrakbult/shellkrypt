@@ -45,9 +45,11 @@ public static class VaultHeaderFormat
         return header.Slice(PrefixSize, metadataLength);
     }
 
-    public static byte[] CreateHeader(ReadOnlySpan<byte> metadata)
+    public static byte[] CreateHeader(VaultPublicMetadata metadata)
     {
-        if (metadata.IsEmpty || metadata.Length > HeaderSize - PrefixSize)
+        byte[] metadataBytes = VaultMetadataCodec.Encode(metadata);
+
+        if (metadataBytes.Length > HeaderSize - PrefixSize)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(metadata),
@@ -58,8 +60,8 @@ public static class VaultHeaderFormat
 
         Magic.CopyTo(header);
         BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(8, 4), HeaderSize);
-        BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(12, 4), (uint)metadata.Length);
-        metadata.CopyTo(header.AsSpan(PrefixSize));
+        BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(12, 4), (uint)metadataBytes.Length);
+        metadataBytes.AsSpan().CopyTo(header.AsSpan(PrefixSize));
 
         return header;
     }
@@ -72,5 +74,11 @@ public static class VaultHeaderFormat
         file.ReadExactly(header);
 
         return ReadMetadata(header).ToArray();
+    }
+
+    public static VaultPublicMetadata ReadPublicMetadataFromFile(string path)
+    {
+        byte[] metadataBytes = ReadMetadataFromFile(path);
+        return VaultMetadataCodec.Decode(metadataBytes);
     }
 }
