@@ -70,6 +70,13 @@ that any name or logo is a registered trademark.
 - License: MIT
 - Source: <https://github.com/dotnet/runtime/tree/v11.0.0/src/libraries/System.Formats.Cbor>
 
+### BouncyCastle.Cryptography 2.7.0
+
+- Copyright: 2000-2026 The Legion of the Bouncy Castle Inc.
+- License: MIT ([upstream license](https://github.com/bcgit/bc-csharp/blob/release-2.7.0/LICENSE.md))
+- Bundled component: a modified Bzip2 library licensed under Apache License 2.0.
+- Source: <https://github.com/bcgit/bc-csharp/tree/release-2.7.0>
+
 ### SkiaSharp 3.119.4 and native assets
 
 - Components: SkiaSharp and platform-specific SkiaSharp.NativeAssets packages

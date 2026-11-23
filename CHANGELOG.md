@@ -1,5 +1,15 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.18] - 23/11/2026
+
+### Derive vault wrapping keys from passwords with Argon2id
+
+- Add BouncyCastle.Cryptography 2.7.0 and document its third-party licenses.
+- Derive 32 bytes with Argon2id v1.3 using the salt, memory cost, iteration count, and parallelism stored in the vault header.
+- Enforce memory, iteration, and parallelism limits before starting Argon2id.
+- Derive the KEK with HKDF-SHA-256 and clear the intermediate Argon2id output.
+- Verify both the Argon2id output and the final KEK against OpenSSL test vectors.
+
 ## [ShellKrypt 0.0.17] - 23/11/2026
 
 ### Add vault key wrapping and HKDF key derivation
