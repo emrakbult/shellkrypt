@@ -1,5 +1,14 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.17] - 23/11/2026
+
+### Add vault key wrapping and HKDF key derivation
+
+- Wrap and unwrap 32-byte vault keys using .NET 10 AES-256-KWP.
+- Validate key lengths and clear the recovered bytes if the unwrapped key has an unexpected size.
+- Derive the KEK and SQLCipher key with HKDF-SHA-256 using separate, fixed V1 labels.
+- Verify both derivations against fixed test vectors and test unwrapping with matching and incorrect keys.
+
 ## [ShellKrypt 0.0.16] - 23/11/2026
 
 ### Validate V1 vault metadata on read and write
