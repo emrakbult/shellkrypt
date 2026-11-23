@@ -6,5 +6,6 @@
   <ItemGroup>
     <PackageReference Include="System.Formats.Cbor" />
     <PackageReference Include="BouncyCastle.Cryptography" />
+    <PackageReference Include="SQLitePCLRaw.provider.sqlcipher" />
   </ItemGroup>
 </Project>

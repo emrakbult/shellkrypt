@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using ShellKrypt.Vault.Format;
 
 namespace ShellKrypt.Vault.Cryptography;
 
@@ -28,6 +29,24 @@ public static class VaultKeyWrapper
         return aes.EncryptKeyWrapPadded(vaultKey);
     }
 
+    public static byte[] WrapWithPassword(
+        ReadOnlySpan<byte> vaultKey,
+        byte[] passwordBytes,
+        Argon2idParameters parameters)
+    {
+        byte[] kek = VaultKeyDerivation.DeriveKekFromPassword(
+            passwordBytes, parameters);
+
+        try
+        {
+            return Wrap(vaultKey, kek);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(kek);
+        }
+    }
+
     public static byte[] Unwrap(ReadOnlySpan<byte> wrappedVaultKey, ReadOnlySpan<byte> kek)
     {
         if (wrappedVaultKey.Length != WrappedVaultKeySize)
@@ -54,5 +73,23 @@ public static class VaultKeyWrapper
         }
 
         return vaultKey;
+    }
+
+    public static byte[] UnwrapWithPassword(
+        ReadOnlySpan<byte> wrappedVaultKey,
+        byte[] passwordBytes,
+        Argon2idParameters parameters)
+    {
+        byte[] kek = VaultKeyDerivation.DeriveKekFromPassword(
+            passwordBytes, parameters);
+
+        try
+        {
+            return Unwrap(wrappedVaultKey, kek);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(kek);
+        }
     }
 }

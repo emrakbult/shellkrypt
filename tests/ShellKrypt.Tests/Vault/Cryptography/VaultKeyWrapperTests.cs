@@ -1,5 +1,6 @@
 using ShellKrypt.Vault.Cryptography;
 using System.Security.Cryptography;
+using ShellKrypt.Vault.Format;
 using Xunit;
 
 namespace ShellKrypt.Tests.Vault.Cryptography;
@@ -34,5 +35,51 @@ public sealed class VaultKeyWrapperTests
 
         Assert.Throws<CryptographicException>(
             () => VaultKeyWrapper.Unwrap(wrappedVaultKey, wrongKek));
+    }
+
+    [Fact]
+    public void UnwrapWithPasswordRestoresVaultKeyFromFileHeader()
+    {
+        DirectoryInfo directory =
+            Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+
+        try
+        {
+            string path = Path.Combine(directory.FullName, "test.skvault");
+            byte[] password = "ShellKrypt test password"u8.ToArray();
+            byte[] vaultKey = "0123456789abcdef0123456789abcdef"u8.ToArray();
+
+            var parameters = new Argon2idParameters
+            {
+                Salt = "0123456789abcdef"u8.ToArray(),
+                MemoryCostKiB = 1024,
+                Iterations = 3,
+                Parallelism = 2
+            };
+
+            var metadata = new VaultPublicMetadata
+            {
+                VaultId = Guid.NewGuid(),
+                SchemaVersion = 1,
+                Name = "Test vault",
+                KdfParameters = parameters,
+                KeyWrapAlgorithm = "AES-256-KWP",
+                WrappedVaultKey = VaultKeyWrapper.WrapWithPassword(
+                    vaultKey, password, parameters)
+            };
+
+            File.WriteAllBytes(path, VaultHeaderFormat.CreateHeader(metadata));
+
+            VaultPublicMetadata loaded = VaultHeaderFormat.ReadPublicMetadataFromFile(path);
+
+            byte[] restoredVaultKey = VaultKeyWrapper.UnwrapWithPassword(
+                loaded.WrappedVaultKey, password, loaded.KdfParameters);
+
+            Assert.Equal(vaultKey, restoredVaultKey);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
     }
 }

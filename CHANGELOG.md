@@ -1,5 +1,15 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.19] - 23/11/2026
+
+### Connect password-protected vault keys to SQLCipher storage
+
+- Add password-based vault key wrapping and unwrapping, and clear the temporary KEK after each operation.
+- Test recovering the original vault key with the password and metadata read from a .skvault header.
+- Add SQLitePCLRaw.provider.sqlcipher 3.0.5 and detect the installed native SQLCipher version.
+- Open databases with a 32-byte raw key and verify access by reading the schema.
+- Test reopening a saved database with the correct key and rejecting a different key.
+
 ## [ShellKrypt 0.0.18] - 23/11/2026
 
 ### Derive vault wrapping keys from passwords with Argon2id
