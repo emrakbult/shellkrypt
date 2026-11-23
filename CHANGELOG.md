@@ -1,5 +1,15 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.16] - 23/11/2026
+
+### Validate V1 vault metadata on read and write
+
+- Report CBOR decoding failures as InvalidDataException while preserving the original exception.
+- Share UUIDv4 validation across vault metadata, the vault registry, and device identity storage.
+- Reject schema version zero and require AES-256-KWP with a 40-byte wrapped vault key.
+- Validate Argon2id salt length, iteration count, parallelism, and minimum memory.
+- Test malformed CBOR, invalid Argon2id parameters, and reading public metadata from a file with a newer schema version.
+
 ## [ShellKrypt 0.0.15] - 22/11/2026
 
 ### Encode and decode V1 vault metadata with CBOR

@@ -21,4 +21,11 @@ public static class UuidCodec
 
         return new Guid(bytes, bigEndian: true);
     }
+
+    public static bool IsVersion4(ReadOnlySpan<byte> bytes)
+    {
+        return bytes.Length == ByteLength
+            && (bytes[6] & 0xF0) == 0x40
+            && (bytes[8] & 0xC0) == 0x80;
+    }
 }

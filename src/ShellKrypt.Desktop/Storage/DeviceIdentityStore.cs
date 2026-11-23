@@ -29,8 +29,7 @@ public sealed class DeviceIdentityStore
 
         byte[] bytes = UuidCodec.ToBytes(identity.DeviceId);
 
-        if ((bytes[6] & 0xF0) != 0x40 ||
-            (bytes[8] & 0xC0) != 0x80)
+        if (!UuidCodec.IsVersion4(bytes))
         {
             throw new InvalidDataException(
                 "The device identity must be a valid UUIDv4"

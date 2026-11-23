@@ -30,8 +30,7 @@ public sealed class VaultRegistryStore
 
             byte[] bytes = UuidCodec.ToBytes(entry.VaultId);
 
-            if ((bytes[6] & 0xF0) != 0x40 ||
-                (bytes[8] & 0xC0) != 0x80)
+            if (!UuidCodec.IsVersion4(bytes))
             {
                 throw new InvalidDataException(
                     "The vault identity must be a valid UUIDv4.");

@@ -45,16 +45,16 @@ public sealed class VaultHeaderFormatTests
     }
 
     [Fact]
-    public void ReadMetadataFromFileReturnsMetadataWhenDataFollowsHeader()
+    public void ReadPublicMetadataFromFileReturnsMetadataWhenDataFollowsHeader()
     {
-        DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+        DirectoryInfo directory =
+            Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
 
         try
         {
             string path = Path.Combine(directory.FullName, "test.skvault");
-            VaultPublicMetadata metadata = CreateSampleMetadata();
-            byte[] expectedMetadata = VaultMetadataCodec.Encode(metadata);
-            byte[] header = VaultHeaderFormat.CreateHeader(metadata);
+            VaultPublicMetadata expected = CreateSampleMetadata(schemaVersion: 2);
+            byte[] header = VaultHeaderFormat.CreateHeader(expected);
 
             using (FileStream file = File.Create(path))
             {
@@ -62,9 +62,12 @@ public sealed class VaultHeaderFormatTests
                 file.WriteByte(0xFF);
             }
 
-            byte[] result = VaultHeaderFormat.ReadMetadataFromFile(path);
+            VaultPublicMetadata result =
+                VaultHeaderFormat.ReadPublicMetadataFromFile(path);
 
-            Assert.Equal(expectedMetadata, result);
+            Assert.Equal(expected.VaultId, result.VaultId);
+            Assert.Equal(expected.Name, result.Name);
+            Assert.Equal(2u, result.SchemaVersion);
         }
         finally
         {
@@ -72,12 +75,12 @@ public sealed class VaultHeaderFormatTests
         }
     }
 
-    private static VaultPublicMetadata CreateSampleMetadata()
+    private static VaultPublicMetadata CreateSampleMetadata(uint schemaVersion = 1)
     {
         return new VaultPublicMetadata
         {
             VaultId = Guid.Parse("00112233-4455-4677-8899-aabbccddeeff"),
-            SchemaVersion = 1,
+            SchemaVersion = schemaVersion,
             Name = "Sample vault",
             KdfParameters = new Argon2idParameters
             {
