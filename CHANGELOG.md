@@ -1,5 +1,15 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.20] - 30/11/2026
+
+### Add a native SQLite VFS for .skvault files
+
+- Map main database reads, writes, and truncation past the 4096-byte public header.
+- Report the database size without the header and keep journal offsets unchanged.
+- Check the SKVAULT1 signature before opening the database through the custom VFS.
+- Register the shellkrypt VFS from C# when requested and preserve SQLite's default VFS.
+- Test writing and reopening a SQLCipher database in a .skvault file while preserving the public header byte for byte.
+
 ## [ShellKrypt 0.0.19] - 23/11/2026
 
 ### Connect password-protected vault keys to SQLCipher storage

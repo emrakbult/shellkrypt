@@ -1,10 +1,15 @@
 using SQLitePCL;
 using System.Security.Cryptography;
+using System.Runtime.InteropServices;
 
 namespace ShellKrypt.Vault.Storage;
 
 public static class SqlCipherRuntime
 {
+    [DllImport("shellkrypt_vfs", EntryPoint = "shellkrypt_vfs_register",
+        CallingConvention = CallingConvention.Cdecl)]
+    private static extern int RegisterVaultVfs();
+
     private static readonly Lazy<string> Version = new(DetectVersion);
 
     public static string GetVersion() => Version.Value;
@@ -49,7 +54,8 @@ public static class SqlCipherRuntime
     public static sqlite3 OpenDatabase(
         string path,
         ReadOnlySpan<byte> key,
-        bool createIfMissing = false)
+        bool createIfMissing = false,
+        string? vfsName = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
@@ -61,13 +67,24 @@ public static class SqlCipherRuntime
 
         _ = GetVersion();
 
+        if (vfsName == "shellkrypt")
+        {
+            int registrationResult = RegisterVaultVfs();
+
+            if (registrationResult != raw.SQLITE_OK)
+            {
+                throw new InvalidOperationException(
+                    $"Could not register the ShellKrypt VFS. SQLite result: {registrationResult}.");
+            }
+        }
+
         int flags = raw.SQLITE_OPEN_READWRITE;
         if (createIfMissing)
         {
             flags |= raw.SQLITE_OPEN_CREATE;
         }
 
-        int result = raw.sqlite3_open_v2(path, out sqlite3 database, flags, null);
+        int result = raw.sqlite3_open_v2(path, out sqlite3 database, flags, vfsName);
 
         try
         {
