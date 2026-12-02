@@ -4,7 +4,8 @@
              xmlns:content="using:ShellKrypt.Desktop.Views.Locked.Content"
              x:Class="ShellKrypt.Desktop.Views.Locked.LockedView"
              d:DesignWidth="1280"
-             d:DesignHeight="720">
+             d:DesignHeight="720"
+             TextOptions.BaselinePixelAlignment="Unaligned">
   <Grid ColumnDefinitions="*,*">
     <TransitioningContentControl x:Name="LeftContent"
                                  Background="{StaticResource PrimaryBrush}"
@@ -12,7 +13,10 @@
                                  HorizontalContentAlignment="Stretch"
                                  VerticalContentAlignment="Stretch">
       <TransitioningContentControl.PageTransition>
-        <PageSlide Orientation="Vertical" Duration="0:0:0.5" />
+        <PageSlide Orientation="Vertical"
+                   Duration="0:0:0.6"
+                   SlideInEasing="SineEaseInOut"
+                   SlideOutEasing="SineEaseInOut" />
       </TransitioningContentControl.PageTransition>
       <content:WelcomeView />
     </TransitioningContentControl>
@@ -24,7 +28,10 @@
                                  HorizontalContentAlignment="Stretch"
                                  VerticalContentAlignment="Stretch">
       <TransitioningContentControl.PageTransition>
-        <PageSlide Orientation="Vertical" Duration="0:0:0.5" />
+        <PageSlide Orientation="Vertical"
+                   Duration="0:0:0.6"
+                   SlideInEasing="SineEaseInOut"
+                   SlideOutEasing="SineEaseInOut" />
       </TransitioningContentControl.PageTransition>
       <content:VaultListView VaultSelected="OnVaultSelected" />
     </TransitioningContentControl>

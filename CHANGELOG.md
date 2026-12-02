@@ -1,5 +1,16 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.22] - 03/12/2026
+
+### Create encrypted vaults and refine vault selection transitions
+
+- Generate a random Vault Key and Argon2id salt when creating a .skvault file.
+- Write the public header and initialize the encrypted database with the same vault ID.
+- Build the vault in a temporary file, move it into place without overwriting an existing file, and clean up temporary files.
+- Test reopening a newly created vault and preserving an existing vault when creation fails.
+- Pass the selected vault to the details view and provide sample data for the XAML preview.
+- Use 600 ms sine easing and allow subpixel text positioning during locked-view transitions.
+
 ## [ShellKrypt 0.0.21] - 02/12/2026
 
 ### Unlock .skvault files and verify vault identity

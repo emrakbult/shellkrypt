@@ -8,7 +8,7 @@ public partial class LockedView : UserControl
     public LockedView()
         => InitializeComponent();
 
-    private async void OnVaultSelected(object? sender, EventArgs e)
+    private async void OnVaultSelected(object? sender, VaultListItem vault)
     {
         LeftContent.IsTransitionReversed = false;
         RightContent.IsTransitionReversed = false;
@@ -19,7 +19,7 @@ public partial class LockedView : UserControl
 
         await Task.Delay(300);
 
-        LeftContent.Content = new VaultDetailsView();
+        LeftContent.Content = new VaultDetailsView { DataContext = vault };
     }
 
     private async void OnBackRequested(object? sender, EventArgs e)

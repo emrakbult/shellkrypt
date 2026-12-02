@@ -4,7 +4,7 @@ namespace ShellKrypt.Desktop.Views.Locked.Content;
 
 public partial class VaultListView : UserControl
 {
-    public event EventHandler? VaultSelected;
+    public event EventHandler<VaultListItem>? VaultSelected;
 
     public IReadOnlyList<VaultListItem> Vaults { get; } =
     [
@@ -20,8 +20,10 @@ public partial class VaultListView : UserControl
 
     private void OnVaultSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (sender is ListBox { SelectedItem: not null })
-            VaultSelected?.Invoke(this, EventArgs.Empty);
+        if (sender is ListBox { SelectedItem: VaultListItem vault })
+        {
+            VaultSelected?.Invoke(this, vault);
+        }
     }
 }
 
