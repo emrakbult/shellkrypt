@@ -1,5 +1,17 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.21] - 02/12/2026
+
+### Unlock .skvault files and verify vault identity
+
+- Initialize the encrypted vault_metadata table and store the vault ID as a 16-byte UUIDv4 in a single transaction.
+- Read and validate the stored vault ID, rejecting missing, malformed, or multiple entries.
+- Read V1 public metadata, unwrap the Vault Key with the master password, and derive the SQLCipher key.
+- Open the encrypted database through the ShellKrypt VFS and reject mismatched header and database IDs.
+- Clear temporary key material after use and close the database connection if identity validation fails.
+- Test vault ID persistence, rejection of multiple IDs, and unlock with matching and mismatched IDs.
+- Build the native VFS into the Linux test output directory so the suite runs with plain dotnet test.
+
 ## [ShellKrypt 0.0.20] - 30/11/2026
 
 ### Add a native SQLite VFS for .skvault files
