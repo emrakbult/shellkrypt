@@ -22,17 +22,32 @@ public partial class LockedView : UserControl
         LeftContent.Content = new VaultDetailsView { DataContext = vault };
     }
 
+    private void OnCreateVaultRequested(object? sender, EventArgs e)
+    {
+        var createVaultView = new CreateVaultView();
+        createVaultView.BackRequested += (_, _) => ShowVaultList();
+
+        RightContent.IsTransitionReversed = false;
+        RightContent.Content = createVaultView;
+    }
+
     private async void OnBackRequested(object? sender, EventArgs e)
     {
         LeftContent.IsTransitionReversed = true;
-        RightContent.IsTransitionReversed = true;
-
-        var vaultListView = new VaultListView();
-        vaultListView.VaultSelected += OnVaultSelected;
-        RightContent.Content = vaultListView;
+        ShowVaultList();
 
         await Task.Delay(300);
 
         LeftContent.Content = new WelcomeView();
+    }
+
+    private void ShowVaultList()
+    {
+        var vaultListView = new VaultListView();
+        vaultListView.VaultSelected += OnVaultSelected;
+        vaultListView.CreateVaultRequested += OnCreateVaultRequested;
+
+        RightContent.IsTransitionReversed = true;
+        RightContent.Content = vaultListView;
     }
 }

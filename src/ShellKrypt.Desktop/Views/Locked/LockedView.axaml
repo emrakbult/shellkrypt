@@ -33,7 +33,8 @@
                    SlideInEasing="SineEaseInOut"
                    SlideOutEasing="SineEaseInOut" />
       </TransitioningContentControl.PageTransition>
-      <content:VaultListView VaultSelected="OnVaultSelected" />
+      <content:VaultListView VaultSelected="OnVaultSelected"
+                             CreateVaultRequested="OnCreateVaultRequested" />
     </TransitioningContentControl>
   </Grid>
 </UserControl>

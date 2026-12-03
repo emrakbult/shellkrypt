@@ -1,5 +1,15 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.23] - 03/12/2026
+
+### Load registered vaults and add the vault creation panel
+
+- Load vault paths and IDs from vaults.json, and read names and descriptions from public .skvault headers.
+- Show empty and unreadable registry states, and prevent selection of unavailable vaults or entries with mismatched IDs.
+- Pass the registry entry with each valid vault selection and provide sample entries for the XAML preview.
+- Open the creation panel from the locked vault list and reload the list when navigating back.
+- Add masked password and confirmation fields with a shared visibility toggle and a visual Create Vault button.
+
 ## [ShellKrypt 0.0.22] - 03/12/2026
 
 ### Create encrypted vaults and refine vault selection transitions

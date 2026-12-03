@@ -113,7 +113,7 @@
         <TextBlock Text="Choose Your Vault"
                    FontSize="26"
                    FontWeight="SemiBold" />
-        <TextBlock Text="Select a vault to continue."
+        <TextBlock Text="{Binding ListMessage, ElementName=Root}"
                    Foreground="{StaticResource TextSecondaryBrush}"
                    FontSize="16" />
       </StackPanel>
@@ -150,7 +150,7 @@
                 <TextBlock Text="{Binding Name}"
                            FontSize="15"
                            FontWeight="SemiBold" />
-                <TextBlock Text="{Binding LastOpened}"
+                <TextBlock Text="{Binding Description}"
                            Foreground="{StaticResource TextSecondaryBrush}"
                            FontSize="13" />
               </StackPanel>
@@ -169,7 +169,8 @@
 
       <Button Grid.Row="2"
               Classes="create-vault"
-              Margin="0,24,0,0">
+              Margin="0,24,0,0"
+              Click="OnCreateVaultClicked">
         <StackPanel Orientation="Horizontal" Spacing="10">
           <Path Data="{StaticResource IconAdd}"
                 Classes="create-vault-icon"
