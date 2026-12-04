@@ -1,5 +1,15 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.24] - 04/12/2026
+
+### Complete the split-panel vault creation layout
+
+- Reuse VaultDetailsView for the existing vault summary and the new vault form.
+- Show the selected vault’s name and description and hide empty descriptions.
+- Add blank name and multiline description fields beside the master password form.
+- Share the 300 ms staggered panel transition across selection, creation, and back navigation.
+- Guard delayed transitions so an earlier navigation cannot replace the current details panel.
+
 ## [ShellKrypt 0.0.23] - 03/12/2026
 
 ### Load registered vaults and add the vault creation panel

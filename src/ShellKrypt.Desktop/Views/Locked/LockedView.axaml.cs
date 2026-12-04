@@ -10,44 +10,43 @@ public partial class LockedView : UserControl
 
     private async void OnVaultSelected(object? sender, VaultListItem vault)
     {
-        LeftContent.IsTransitionReversed = false;
-        RightContent.IsTransitionReversed = false;
-
         var unlockVaultView = new UnlockVaultView();
         unlockVaultView.BackRequested += OnBackRequested;
-        RightContent.Content = unlockVaultView;
 
-        await Task.Delay(300);
-
-        LeftContent.Content = new VaultDetailsView { DataContext = vault };
+        var detailsView = new VaultDetailsView { DataContext = vault };
+        await ShowPanelsAsync(detailsView, unlockVaultView, isReversed: false);
     }
 
-    private void OnCreateVaultRequested(object? sender, EventArgs e)
+    private async void OnCreateVaultRequested(object? sender, EventArgs e)
     {
         var createVaultView = new CreateVaultView();
-        createVaultView.BackRequested += (_, _) => ShowVaultList();
+        createVaultView.BackRequested += OnBackRequested;
 
-        RightContent.IsTransitionReversed = false;
-        RightContent.Content = createVaultView;
+        var detailsView = new VaultDetailsView();
+        detailsView.ShowForm();
+        await ShowPanelsAsync(detailsView, createVaultView, isReversed: false);
     }
 
     private async void OnBackRequested(object? sender, EventArgs e)
-    {
-        LeftContent.IsTransitionReversed = true;
-        ShowVaultList();
-
-        await Task.Delay(300);
-
-        LeftContent.Content = new WelcomeView();
-    }
-
-    private void ShowVaultList()
     {
         var vaultListView = new VaultListView();
         vaultListView.VaultSelected += OnVaultSelected;
         vaultListView.CreateVaultRequested += OnCreateVaultRequested;
 
-        RightContent.IsTransitionReversed = true;
-        RightContent.Content = vaultListView;
+        await ShowPanelsAsync(new WelcomeView(), vaultListView, isReversed: true);
+    }
+
+    private async Task ShowPanelsAsync(Control left, Control right, bool isReversed)
+    {
+        LeftContent.IsTransitionReversed = isReversed;
+        RightContent.IsTransitionReversed = isReversed;
+        RightContent.Content = right;
+
+        await Task.Delay(300);
+
+        if (ReferenceEquals(RightContent.Content, right))
+        {
+            LeftContent.Content = left;
+        }
     }
 }

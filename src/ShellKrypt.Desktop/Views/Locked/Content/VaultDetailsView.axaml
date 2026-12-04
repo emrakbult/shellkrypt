@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:converters="using:Avalonia.Data.Converters"
              xmlns:local="using:ShellKrypt.Desktop.Views.Locked.Content"
              x:DataType="local:VaultListItem"
              x:Class="ShellKrypt.Desktop.Views.Locked.Content.VaultDetailsView"
@@ -20,6 +21,14 @@
     <Style Selector="Button.vault-action:pointerover">
       <Setter Property="Background" Value="#18FFFFFF" />
     </Style>
+
+    <Style Selector="TextBox.vault-detail-input">
+      <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource BorderDefaultBrush}" />
+      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="Padding" Value="14,10" />
+    </Style>
   </UserControl.Styles>
 
   <Border Background="{StaticResource PrimaryBrush}"
@@ -37,20 +46,57 @@
               Fill="White"
               Stretch="Uniform" />
 
-        <TextBlock Text="{Binding Name}"
-                   Foreground="White"
-                   FontSize="38"
-                   FontWeight="SemiBold"
-                   TextWrapping="Wrap" />
+        <StackPanel x:Name="VaultSummary" Spacing="12">
+          <TextBlock Text="{Binding Name}"
+                     Foreground="White"
+                     FontSize="38"
+                     FontWeight="SemiBold"
+                     TextWrapping="Wrap" />
+          <TextBlock Text="{Binding Description}"
+                     IsVisible="{Binding Description, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
+                     Foreground="#D9FFFFFF"
+                     FontSize="16"
+                     LineHeight="25"
+                     TextWrapping="Wrap" />
+        </StackPanel>
 
-        <TextBlock Text="Your passwords, secure notes, and sensitive information are protected in this local vault."
-                   Foreground="#D9FFFFFF"
-                   FontSize="16"
-                   LineHeight="25"
-                   TextWrapping="Wrap" />
+        <StackPanel x:Name="VaultForm" IsVisible="False" Spacing="16">
+          <TextBlock Text="Vault Details"
+                     Foreground="White"
+                     FontSize="38"
+                     FontWeight="SemiBold"
+                     TextWrapping="Wrap" />
+
+          <StackPanel Spacing="6">
+            <TextBlock Text="Vault Name"
+                       Foreground="White"
+                       FontSize="13"
+                       FontWeight="SemiBold" />
+            <TextBox x:Name="VaultNameInput"
+                     Classes="vault-detail-input"
+                     AutomationProperties.Name="Vault Name"
+                     Height="44"
+                     VerticalContentAlignment="Center" />
+          </StackPanel>
+
+          <StackPanel Spacing="6">
+            <TextBlock Text="Description (optional)"
+                       Foreground="White"
+                       FontSize="13"
+                       FontWeight="SemiBold" />
+            <TextBox x:Name="DescriptionInput"
+                     Classes="vault-detail-input"
+                     AutomationProperties.Name="Description (optional)"
+                     Height="88"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto" />
+          </StackPanel>
+        </StackPanel>
       </StackPanel>
 
-      <StackPanel Grid.Row="1"
+      <StackPanel x:Name="VaultActions"
+                  Grid.Row="1"
                   Margin="-12,34,0,0"
                   VerticalAlignment="Top"
                   Spacing="6">

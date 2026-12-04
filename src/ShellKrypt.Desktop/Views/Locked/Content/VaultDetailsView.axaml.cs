@@ -10,7 +10,14 @@ public partial class VaultDetailsView : UserControl
 
         if (Design.IsDesignMode)
         {
-            Design.SetDataContext(this, new VaultListItem("Personal Vault", ""));
+            Design.SetDataContext(this, new VaultListItem("Personal Vault", "Personal accounts"));
         }
+    }
+
+    internal void ShowForm()
+    {
+        VaultSummary.IsVisible = false;
+        VaultActions.IsVisible = false;
+        VaultForm.IsVisible = true;
     }
 }
