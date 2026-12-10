@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using ShellKrypt.Vault.Identity;
 
@@ -83,8 +85,61 @@ public sealed class VaultRegistryStore
         ArgumentNullException.ThrowIfNull(entries);
 
         VaultRegistryEntry[] snapshot = entries.ToArray();
-        ValidateEntries(snapshot);
+        WriteLocked(() => WriteEntries(snapshot));
+    }
 
+    public void Register(VaultRegistryEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        WriteLocked(() =>
+        {
+            List<VaultRegistryEntry> entries = LoadOrEmpty();
+            if (entries.Any(existing =>
+                existing.VaultId == entry.VaultId && existing.VaultPath == entry.VaultPath))
+            {
+                return;
+            }
+
+            entries.Add(entry);
+            WriteEntries(entries);
+        });
+    }
+
+    private void WriteLocked(Action write)
+    {
+        string fullPath = Path.GetFullPath(_filePath);
+        if (OperatingSystem.IsWindows())
+        {
+            fullPath = fullPath.ToUpperInvariant();
+        }
+
+        string lockId = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fullPath)));
+        using var mutex = new Mutex(false, $"ShellKrypt.VaultRegistry.{lockId}",
+            new NamedWaitHandleOptions { CurrentSessionOnly = false });
+
+        try
+        {
+            mutex.WaitOne();
+        }
+        catch (AbandonedMutexException)
+        {
+            // An abandoned mutex transfers ownership to the waiting thread.
+        }
+
+        try
+        {
+            write();
+        }
+        finally
+        {
+            mutex.ReleaseMutex();
+        }
+    }
+
+    private void WriteEntries(IReadOnlyList<VaultRegistryEntry> entries)
+    {
+        ValidateEntries(entries);
         Directory.CreateDirectory(_directoryPath);
 
         string temporaryPath = Path.Combine(
@@ -101,7 +156,7 @@ public sealed class VaultRegistryStore
         {
             using (stream)
             {
-                JsonSerializer.Serialize(stream, snapshot);
+                JsonSerializer.Serialize(stream, entries);
                 stream.Flush(flushToDisk: true);
             }
 

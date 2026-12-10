@@ -4,6 +4,9 @@ namespace ShellKrypt.Desktop.Views.Locked.Content;
 
 public partial class VaultDetailsView : UserControl
 {
+    internal string VaultName => VaultNameInput.Text?.Trim() ?? string.Empty;
+    internal string VaultDescription => DescriptionInput.Text ?? string.Empty;
+
     public VaultDetailsView()
     {
         InitializeComponent();

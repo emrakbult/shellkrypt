@@ -1,5 +1,22 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.25] - 10/12/2026
+
+### Connect the Create Vault form to encrypted vault creation
+
+- Validate the vault name and master password confirmation before opening
+  the system save dialog.
+- Create an encrypted .skvault file at the selected path without
+  overwriting an existing file.
+- Register the new vault in vaults.json and refresh the vault list.
+- Preserve the vault file if registration fails and let the user retry
+  registration from the same screen.
+- Serialize registry writes to prevent concurrent registrations from
+  dropping entries and make identical retries idempotent.
+- Share the Linux SQLCipher VFS build target between the desktop and
+  test projects.
+- Add a test for concurrent registrations and duplicate retries.
+
 ## [ShellKrypt 0.0.24] - 04/12/2026
 
 ### Complete the split-panel vault creation layout

@@ -31,4 +31,5 @@
     <None Update="Resources\Icons\MaterialSymbols\LICENSE.txt"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <Import Project="../ShellKrypt.Vault/Storage/Native/ShellKryptVfs.targets" />
 </Project>

@@ -24,19 +24,5 @@
     <ProjectReference Include="..\..\src\ShellKrypt.Vault\ShellKrypt.Vault.csproj" />
   </ItemGroup>
 
-  <PropertyGroup>
-    <ShellKryptVfsSource>$(MSBuildProjectDirectory)/../../src/ShellKrypt.Vault/Storage/Native/shellkrypt_vfs.c</ShellKryptVfsSource>
-  </PropertyGroup>
-
-  <Target Name="BuildShellKryptVfsForTests"
-          BeforeTargets="CopyFilesToOutputDirectory"
-          Condition="$([MSBuild]::IsOSPlatform('Linux')) and '$(DesignTimeBuild)' != 'true'"
-          Inputs="$(ShellKryptVfsSource);$(MSBuildProjectFullPath)"
-          Outputs="$(TargetDir)libshellkrypt_vfs.so">
-    <MakeDir Directories="$(TargetDir)" />
-    <Exec Command="cc -std=c11 -fPIC -shared -Wl,-z,defs `pkg-config --cflags sqlcipher` &quot;$(ShellKryptVfsSource)&quot; -o &quot;$(TargetDir)libshellkrypt_vfs.so&quot; `pkg-config --libs sqlcipher`" />
-    <ItemGroup>
-      <FileWrites Include="$(TargetDir)libshellkrypt_vfs.so" />
-    </ItemGroup>
-  </Target>
+  <Import Project="../../src/ShellKrypt.Vault/Storage/Native/ShellKryptVfs.targets" />
 </Project>

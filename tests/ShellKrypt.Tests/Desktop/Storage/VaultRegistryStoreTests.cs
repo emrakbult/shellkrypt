@@ -7,6 +7,42 @@ namespace ShellKrypt.Tests.Desktop.Storage;
 public sealed class VaultRegistryStoreTests
 {
     [Fact]
+    public async Task RegisterKeepsConcurrentEntriesAndIgnoresAnIdenticalRetry()
+    {
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+
+        try
+        {
+            var first = new VaultRegistryEntry
+            {
+                VaultId = Guid.NewGuid(),
+                VaultPath = Path.Combine(directory.FullName, "personal.skvault")
+            };
+            var second = new VaultRegistryEntry
+            {
+                VaultId = Guid.NewGuid(),
+                VaultPath = Path.Combine(directory.FullName, "work.skvault")
+            };
+
+            await Task.WhenAll(
+                Task.Run(() => new VaultRegistryStore(directory.FullName).Register(first)),
+                Task.Run(() => new VaultRegistryStore(directory.FullName).Register(second)));
+
+            var store = new VaultRegistryStore(directory.FullName);
+            store.Register(first);
+            List<VaultRegistryEntry> entries = store.Load();
+
+            Assert.Equal(2, entries.Count);
+            Assert.Contains(entries, entry => entry.VaultId == first.VaultId && entry.VaultPath == first.VaultPath);
+            Assert.Contains(entries, entry => entry.VaultId == second.VaultId && entry.VaultPath == second.VaultPath);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void LoadReturnsEntryFromExistingFile()
     {
         DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");

@@ -144,10 +144,12 @@
                    VerticalContentAlignment="Center"
                    Background="Transparent"
                    BorderThickness="0"
+                   IsUndoEnabled="False"
                    PasswordChar="⦁"
                    PlaceholderText="Master Password" />
 
-          <Button Grid.Column="1"
+          <Button x:Name="PasswordVisibilityButton"
+                  Grid.Column="1"
                   Classes="password-visibility"
                   Click="OnTogglePasswordVisibilityClicked">
             <Path Data="{StaticResource IconPlaceHolder}"
@@ -175,12 +177,14 @@
                  VerticalContentAlignment="Center"
                  Background="Transparent"
                  BorderThickness="0"
+                 IsUndoEnabled="False"
                  PasswordChar="⦁"
                  PlaceholderText="Repeat Master Password" />
       </Border>
 
       <Button Margin="0,32,0,0"
-              Classes="create-primary">
+              Classes="create-primary"
+              Click="OnCreateClicked">
         <StackPanel Orientation="Horizontal"
                     Spacing="10">
           <Path Data="{StaticResource IconPlaceHolder}"
@@ -189,13 +193,20 @@
                 VerticalAlignment="Center"
                 Fill="White"
                 Stretch="Uniform" />
-          <TextBlock Text="Create Vault"
+          <TextBlock x:Name="CreateActionText"
+                     Text="Create Vault"
                      VerticalAlignment="Center"
                      Foreground="White"
                      FontSize="15"
                      FontWeight="SemiBold" />
         </StackPanel>
       </Button>
+
+      <TextBlock x:Name="CreateError"
+                 IsVisible="False"
+                 Margin="0,12,0,0"
+                 Foreground="{StaticResource DangerBrush}"
+                 TextWrapping="Wrap" />
 
       <Button Margin="0,14,0,0"
               Classes="create-secondary"
