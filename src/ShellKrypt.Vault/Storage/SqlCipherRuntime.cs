@@ -18,6 +18,14 @@ public static class SqlCipherRuntime
     {
         raw.SetProvider(new SQLite3Provider_sqlcipher());
 
+        const int minimumSqliteVersion = 3_054_001;
+        if (raw.sqlite3_libversion_number() < minimumSqliteVersion)
+        {
+            string sqliteVersion = raw.sqlite3_libversion().utf8_to_string();
+            throw new InvalidOperationException(
+                $"SQLCipher must include SQLite 3.54.1 or later. Found SQLite {sqliteVersion}.");
+        }
+
         int result = raw.sqlite3_open(":memory:", out sqlite3 database);
         using (database)
         {

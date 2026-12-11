@@ -1,5 +1,21 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.26] - 12/12/2026
+
+### Add Android support for creating, listing, and unlocking encrypted vaults
+
+- Add the Avalonia Android project and connect it to ShellKrypt.Vault.
+- Integrate SQLCipher for Android and build the shared native vault VFS
+  for the x86_64 emulator.
+- Create encrypted .skvault files in app-private storage after validating
+  the vault name and master password confirmation.
+- Reload saved vaults on startup and display their names and descriptions
+  from the public headers.
+- Unlock vaults with the master password and close the database connection
+  when the user locks the vault or the app moves to the background.
+- Update CBOR, SkiaSharp, and AndroidX SQLite dependencies, enforce a
+  minimum SQLite runtime version, and update third-party notices.
+
 ## [ShellKrypt 0.0.25] - 10/12/2026
 
 ### Connect the Create Vault form to encrypted vault creation

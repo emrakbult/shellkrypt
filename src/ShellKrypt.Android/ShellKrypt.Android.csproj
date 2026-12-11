@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <ApplicationId>com.karvulas.shellkrypt</ApplicationId>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Android" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Android" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" />
+    <PackageReference Include="SkiaSharp.NativeAssets.WebAssembly" />
+    <PackageReference Include="Xamarin.AndroidX.Sqlite" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Java dependency verification fails with central package management (dotnet/android#10353). -->
+    <AndroidMavenLibrary Include="net.zetetic:sqlcipher-android" Version="4.21.0"
+                         Bind="false" VerifyDependencies="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../ShellKrypt.Vault/ShellKrypt.Vault.csproj" />
+  </ItemGroup>
+
+  <Import Project="Build/AndroidVaultVfs.targets" />
+</Project>

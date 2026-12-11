@@ -64,11 +64,11 @@ that any name or logo is a registered trademark.
 - License: MIT
 - Source: <https://github.com/CommunityToolkit/dotnet>
 
-### System.Formats.Cbor 11.0.0
+### System.Formats.Cbor 11.0.1
 
 - Copyright: .NET Foundation and Contributors
 - License: MIT
-- Source: <https://github.com/dotnet/runtime/tree/v11.0.0/src/libraries/System.Formats.Cbor>
+- Source: <https://github.com/dotnet/runtime/tree/v11.0.1/src/libraries/System.Formats.Cbor>
 
 ### BouncyCastle.Cryptography 2.7.0
 
@@ -77,7 +77,7 @@ that any name or logo is a registered trademark.
 - Bundled component: a modified Bzip2 library licensed under Apache License 2.0.
 - Source: <https://github.com/bcgit/bc-csharp/tree/release-2.7.0>
 
-### SkiaSharp 3.119.4 and native assets
+### SkiaSharp 4.159.0 and native assets
 
 - Components: SkiaSharp and platform-specific SkiaSharp.NativeAssets packages
 - Copyright: 2015-2016 Xamarin, Inc.; 2017-2018 Microsoft Corporation
@@ -87,6 +87,18 @@ that any name or logo is a registered trademark.
   package-provided `THIRD-PARTY-NOTICES.txt` is authoritative and must be
   copied verbatim into every distribution that contains those native
   assets.
+
+### SQLCipher 4.21.0
+
+- Source: <https://github.com/sqlcipher/sqlcipher/tree/v4.21.0>
+- The Linux build includes the upstream `SQLCipher-LICENSE.md` when it
+  bundles the locally supplied SQLCipher library.
+- The Android app includes SQLCipher for Android Community Edition and its
+  upstream `SQLCipher-Android-LICENSE.txt` in the application assets.
+  Source: <https://github.com/sqlcipher/sqlcipher-android/tree/v4.21.0>
+- The Android package depends on AndroidX SQLite (Apache-2.0), distributed
+  through Microsoft's .NET bindings (MIT).
+  Source: <https://www.nuget.org/packages/Xamarin.AndroidX.Sqlite/2.7.0>
 
 ### HarfBuzzSharp 8.3.1.3 and native assets
 

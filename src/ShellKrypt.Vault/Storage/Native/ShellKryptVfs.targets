@@ -1,18 +1,27 @@
 <Project>
   <PropertyGroup>
     <ShellKryptVfsSource>$(MSBuildThisFileDirectory)shellkrypt_vfs.c</ShellKryptVfsSource>
-    <ShellKryptVfsBuildFile>$(MSBuildThisFileFullPath)</ShellKryptVfsBuildFile>
+    <ShellKryptSqlCipherDirectory Condition="'$(ShellKryptSqlCipherDirectory)' == '' and Exists('$(HOME)/.local/lib/shellkrypt/sqlcipher/libsqlcipher.so')">$(HOME)/.local/lib/shellkrypt/sqlcipher</ShellKryptSqlCipherDirectory>
   </PropertyGroup>
 
   <Target Name="BuildShellKryptVfs"
           BeforeTargets="CopyFilesToOutputDirectory"
-          Condition="$([MSBuild]::IsOSPlatform('Linux')) and '$(DesignTimeBuild)' != 'true'"
-          Inputs="$(ShellKryptVfsSource);$(ShellKryptVfsBuildFile)"
-          Outputs="$(TargetDir)libshellkrypt_vfs.so">
+          Condition="$([MSBuild]::IsOSPlatform('Linux')) and '$(DesignTimeBuild)' != 'true'">
     <MakeDir Directories="$(TargetDir)" />
-    <Exec Command="cc -std=c11 -fPIC -shared -Wl,-z,defs `pkg-config --cflags sqlcipher` &quot;$(ShellKryptVfsSource)&quot; -o &quot;$(TargetDir)libshellkrypt_vfs.so&quot; `pkg-config --libs sqlcipher`" />
+    <Copy Condition="'$(ShellKryptSqlCipherDirectory)' != ''"
+          SourceFiles="$(ShellKryptSqlCipherDirectory)/libsqlcipher.so;$(ShellKryptSqlCipherDirectory)/LICENSE.md"
+          DestinationFiles="$(TargetDir)libsqlcipher.so;$(TargetDir)SQLCipher-LICENSE.md"
+          SkipUnchangedFiles="true" />
+    <Delete Condition="'$(ShellKryptSqlCipherDirectory)' == '' and Exists('$(TargetDir)SQLCipher-LICENSE.md')"
+            Files="$(TargetDir)libsqlcipher.so;$(TargetDir)SQLCipher-LICENSE.md" />
+    <Exec Condition="'$(ShellKryptSqlCipherDirectory)' != ''"
+          Command="cc -std=c11 -fPIC -shared -Wl,-z,defs -Wl,-rpath,'$ORIGIN' -I&quot;$(ShellKryptSqlCipherDirectory)&quot; &quot;$(ShellKryptVfsSource)&quot; -o &quot;$(TargetDir)libshellkrypt_vfs.so&quot; -L&quot;$(TargetDir)&quot; -lsqlcipher" />
+    <Exec Condition="'$(ShellKryptSqlCipherDirectory)' == ''"
+          Command="cc -std=c11 -fPIC -shared -Wl,-z,defs `pkg-config --cflags sqlcipher` &quot;$(ShellKryptVfsSource)&quot; -o &quot;$(TargetDir)libshellkrypt_vfs.so&quot; `pkg-config --libs sqlcipher`" />
     <ItemGroup>
       <FileWrites Include="$(TargetDir)libshellkrypt_vfs.so" />
+      <FileWrites Condition="'$(ShellKryptSqlCipherDirectory)' != ''"
+                  Include="$(TargetDir)libsqlcipher.so;$(TargetDir)SQLCipher-LICENSE.md" />
     </ItemGroup>
   </Target>
 </Project>

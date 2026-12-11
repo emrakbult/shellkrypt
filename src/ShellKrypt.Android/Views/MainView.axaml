@@ -1,0 +1,84 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:ShellKrypt.Android.Views"
+             x:Class="ShellKrypt.Android.Views.MainView"
+             TopLevel.AutoSafeAreaPadding="True"
+             Loaded="OnVaultListLoaded"
+             Unloaded="OnVaultListUnloaded">
+  <Panel>
+    <Grid x:Name="VaultListPage" Margin="24,20,24,16" RowDefinitions="Auto,*">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="ShellKrypt" FontSize="28" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <Button x:Name="NewVaultButton"
+                Grid.Column="1"
+                Classes="accent"
+                Content="New Vault"
+                Click="OnNewVaultClicked" />
+      </Grid>
+
+      <ScrollViewer Grid.Row="1"
+                    Margin="0,20,0,0"
+                    HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl x:Name="VaultList">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="10" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="views:VaultListEntry">
+              <Button Padding="16,14"
+                      BorderBrush="#40808080"
+                      BorderThickness="1"
+                      CornerRadius="10"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Stretch"
+                      IsEnabled="{Binding CanUnlock}"
+                      Click="OnVaultSelected">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="{Binding Name}"
+                             FontWeight="SemiBold"
+                             TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding Details}"
+                             IsVisible="{Binding HasDetails}"
+                             Opacity="0.75"
+                             TextWrapping="Wrap" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+
+      <TextBlock x:Name="StatusText"
+                 Grid.Row="1"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center"
+                 IsVisible="False"
+                 Opacity="0.75"
+                 TextAlignment="Center"
+                 TextWrapping="Wrap" />
+    </Grid>
+    <ContentControl x:Name="VaultPageHost"
+                    HorizontalContentAlignment="Stretch"
+                    VerticalContentAlignment="Stretch"
+                    IsVisible="False" />
+    <StackPanel x:Name="UnlockedVaultPage"
+                Margin="24"
+                Spacing="16"
+                VerticalAlignment="Center"
+                IsVisible="False">
+      <TextBlock x:Name="UnlockedVaultName"
+                 FontSize="28"
+                 FontWeight="SemiBold"
+                 TextAlignment="Center"
+                 TextWrapping="Wrap" />
+      <TextBlock Text="Vault unlocked"
+                 HorizontalAlignment="Center"
+                 Opacity="0.75" />
+      <Button Content="Lock Vault"
+              HorizontalAlignment="Center"
+              Click="OnLockVaultClicked" />
+    </StackPanel>
+  </Panel>
+</UserControl>

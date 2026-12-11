@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/ShellKrypt.Android/ShellKrypt.Android.csproj" />
     <Project Path="src/ShellKrypt.Desktop/ShellKrypt.Desktop.csproj" />
     <Project Path="src/ShellKrypt.Vault/ShellKrypt.Vault.csproj" />
   </Folder>

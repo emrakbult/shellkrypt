@@ -1,0 +1,50 @@
+<Project>
+  <PropertyGroup>
+    <ShellKryptAndroidVfsSource>$(MSBuildThisFileDirectory)../../ShellKrypt.Vault/Storage/Native/shellkrypt_vfs.c</ShellKryptAndroidVfsSource>
+    <ShellKryptAndroidNdkVersion>30.0.16248370</ShellKryptAndroidNdkVersion>
+  </PropertyGroup>
+
+  <Target Name="BuildShellKryptAndroidVfs"
+          BeforeTargets="_CheckProjectItems"
+          DependsOnTargets="_ResolveMonoAndroidSdks;_MavenRestore"
+          Condition="'$(DesignTimeBuild)' != 'true' and $([MSBuild]::IsOSPlatform('Linux'))">
+    <PropertyGroup>
+      <_ShellKryptNdkDirectory>$(AndroidNdkDirectory)</_ShellKryptNdkDirectory>
+      <_ShellKryptNdkDirectory Condition="'$(_ShellKryptNdkDirectory)' == ''">$(_AndroidSdkDirectory)/ndk/$(ShellKryptAndroidNdkVersion)</_ShellKryptNdkDirectory>
+      <_ShellKryptClang>$(_ShellKryptNdkDirectory)/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android24-clang</_ShellKryptClang>
+      <_ShellKryptAndroidVfsDirectory>$(IntermediateOutputPath)shellkrypt-vfs/</_ShellKryptAndroidVfsDirectory>
+      <_ShellKryptSqliteArchive>sqlite-amalgamation-3540100.zip</_ShellKryptSqliteArchive>
+      <_ShellKryptSqliteHeaderDirectory>$(_ShellKryptAndroidVfsDirectory)sqlite-amalgamation-3540100</_ShellKryptSqliteHeaderDirectory>
+      <_ShellKryptAndroidVfsLibrary>$(_ShellKryptAndroidVfsDirectory)x86_64/libshellkrypt_vfs.so</_ShellKryptAndroidVfsLibrary>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <_ShellKryptAndroidSqlCipher Include="@(AndroidLibrary)"
+          Condition="'%(AndroidLibrary.OriginalItemSpec)' == 'net.zetetic:sqlcipher-android'" />
+    </ItemGroup>
+
+    <Error Condition="!Exists('$(_ShellKryptClang)')"
+           Text="Install Android NDK $(ShellKryptAndroidNdkVersion) in the Android SDK, or set AndroidNdkDirectory to an installed NDK." />
+    <Error Condition="'@(_ShellKryptAndroidSqlCipher)' == ''"
+           Text="Could not find the SQLCipher Android package for the vault VFS build." />
+
+    <MakeDir Directories="$(_ShellKryptAndroidVfsDirectory)x86_64" />
+    <DownloadFile Condition="!Exists('$(_ShellKryptAndroidVfsDirectory)$(_ShellKryptSqliteArchive)')"
+                  SourceUrl="https://www.sqlite.org/2026/$(_ShellKryptSqliteArchive)"
+                  DestinationFolder="$(_ShellKryptAndroidVfsDirectory)" />
+    <VerifyFileHash File="$(_ShellKryptAndroidVfsDirectory)$(_ShellKryptSqliteArchive)"
+                    Hash="0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9" />
+    <Unzip SourceFiles="$(_ShellKryptAndroidVfsDirectory)$(_ShellKryptSqliteArchive)"
+           DestinationFolder="$(_ShellKryptAndroidVfsDirectory)"
+           Include="sqlite-amalgamation-3540100/sqlite3.h" />
+    <Unzip SourceFiles="@(_ShellKryptAndroidSqlCipher)"
+           DestinationFolder="$(_ShellKryptAndroidVfsDirectory)"
+           Include="jni/x86_64/libsqlcipher.so" />
+
+    <Exec Command="&quot;$(_ShellKryptClang)&quot; -std=c11 -fPIC -shared -Wl,-z,defs -Wl,-z,max-page-size=16384 -Wl,-soname,libshellkrypt_vfs.so -I&quot;$(_ShellKryptSqliteHeaderDirectory)&quot; &quot;$(ShellKryptAndroidVfsSource)&quot; -L&quot;$(_ShellKryptAndroidVfsDirectory)jni/x86_64&quot; -lsqlcipher -o &quot;$(_ShellKryptAndroidVfsLibrary)&quot;" />
+
+    <ItemGroup>
+      <AndroidNativeLibrary Include="$(_ShellKryptAndroidVfsLibrary)" Abi="x86_64" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:ShellKrypt.Android.Views"
+             x:Class="ShellKrypt.Android.Views.UnlockVaultView"
+             x:DataType="views:VaultListEntry"
+             Unloaded="OnUnlockViewUnloaded">
+  <Grid x:Name="FormPage" Margin="24,20,24,16" RowDefinitions="Auto,*">
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Text="Unlock Vault" FontSize="28" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <Button Grid.Column="1" Content="Back" Click="OnBackClicked" />
+    </Grid>
+
+    <ScrollViewer Grid.Row="1" Margin="0,20,0,0" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="14">
+        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBox x:Name="PasswordInput"
+                 PlaceholderText="Master password"
+                 AutomationProperties.Name="Master password"
+                 PasswordChar="⦁"
+                 IsUndoEnabled="False" />
+        <Button x:Name="UnlockButton"
+                Classes="accent"
+                Content="Unlock"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Center"
+                Click="OnUnlockClicked" />
+        <TextBlock x:Name="ErrorText" TextWrapping="Wrap" IsVisible="False" />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>
