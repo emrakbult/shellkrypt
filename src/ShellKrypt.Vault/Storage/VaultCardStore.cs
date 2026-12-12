@@ -1,0 +1,157 @@
+using ShellKrypt.Vault.Identity;
+using SQLitePCL;
+using static ShellKrypt.Vault.Storage.SqlCipherRuntime;
+using static ShellKrypt.Vault.Storage.VaultItemStore;
+
+namespace ShellKrypt.Vault.Storage;
+
+public sealed class VaultCardStore(sqlite3 database)
+{
+    private const string CreateCardsTable = """
+        CREATE TABLE IF NOT EXISTS cards (
+            item_id BLOB PRIMARY KEY NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+            cardholder_name TEXT,
+            card_number TEXT,
+            expiry_month INTEGER CONSTRAINT cards_expiry_month CHECK (expiry_month BETWEEN 1 AND 12),
+            expiry_year INTEGER,
+            validation_code TEXT,
+            pin TEXT,
+            notes TEXT
+        );
+        """;
+
+    public Guid Add(VaultCardEntry card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        if (card.ExpiryMonth is < 1 or > 12)
+        {
+            throw new ArgumentOutOfRangeException(nameof(card), "The expiry month must be between 1 and 12.");
+        }
+
+        return new VaultItemStore(database).Add("card", card.Title, CreateCardsTable,
+            idBytes => InsertCard(idBytes, card));
+    }
+
+    private void InsertCard(byte[] idBytes, VaultCardEntry card)
+    {
+        int result = raw.sqlite3_prepare_v2(database, """
+            INSERT INTO cards (item_id, cardholder_name, card_number, expiry_month, expiry_year,
+                               validation_code, pin, notes)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8);
+            """, out sqlite3_stmt statement);
+
+        using (statement)
+        {
+            CheckResult(result, "prepare the card insert");
+            CheckResult(raw.sqlite3_bind_blob(statement, 1, idBytes), "bind the card ID");
+            BindText(statement, 2, card.CardholderName);
+            BindText(statement, 3, card.CardNumber);
+            BindInteger(statement, 4, card.ExpiryMonth);
+            BindInteger(statement, 5, card.ExpiryYear);
+            BindText(statement, 6, card.ValidationCode);
+            BindText(statement, 7, card.Pin);
+            BindText(statement, 8, card.Notes);
+            CheckResult(raw.sqlite3_step(statement), "insert the card", raw.SQLITE_DONE);
+        }
+    }
+
+    public IReadOnlyList<VaultCardSummary> List()
+    {
+        if (!HasTable(database, "cards"))
+        {
+            return [];
+        }
+
+        int result = raw.sqlite3_prepare_v2(database, """
+            SELECT items.id, items.title, cards.cardholder_name, items.created_at
+            FROM items JOIN cards ON items.id = cards.item_id
+            WHERE items.type = 'card'
+            ORDER BY items.created_at DESC, items.id DESC;
+            """, out sqlite3_stmt statement);
+
+        using (statement)
+        {
+            CheckResult(result, "prepare the card list query");
+            var cards = new List<VaultCardSummary>();
+            while ((result = raw.sqlite3_step(statement)) == raw.SQLITE_ROW)
+            {
+                cards.Add(new VaultCardSummary(
+                    UuidCodec.FromBytes(raw.sqlite3_column_blob(statement, 0)),
+                    ReadText(statement, 1)!, ReadText(statement, 2))
+                {
+                    CreatedAt = ReadTimestamp(statement, 3)
+                });
+            }
+
+            CheckResult(result, "read the card list", raw.SQLITE_DONE);
+            return cards;
+        }
+    }
+
+    public VaultCardEntry? Find(Guid id)
+    {
+        if (!HasTable(database, "cards"))
+        {
+            return null;
+        }
+
+        int result = raw.sqlite3_prepare_v2(database, """
+            SELECT items.title, cards.cardholder_name, cards.card_number, cards.expiry_month,
+                   cards.expiry_year, cards.validation_code, cards.pin, cards.notes
+            FROM items JOIN cards ON items.id = cards.item_id
+            WHERE items.id = ?1 AND items.type = 'card';
+            """, out sqlite3_stmt statement);
+
+        using (statement)
+        {
+            CheckResult(result, "prepare the card query");
+            CheckResult(raw.sqlite3_bind_blob(statement, 1, UuidCodec.ToBytes(id)), "bind the card ID");
+            result = raw.sqlite3_step(statement);
+            if (result == raw.SQLITE_DONE)
+            {
+                return null;
+            }
+
+            CheckResult(result, "read the card", raw.SQLITE_ROW);
+            return new VaultCardEntry(ReadText(statement, 0)!)
+            {
+                CardholderName = ReadText(statement, 1),
+                CardNumber = ReadText(statement, 2),
+                ExpiryMonth = ReadInteger(statement, 3),
+                ExpiryYear = ReadInteger(statement, 4),
+                ValidationCode = ReadText(statement, 5),
+                Pin = ReadText(statement, 6),
+                Notes = ReadText(statement, 7)
+            };
+        }
+    }
+
+    private static void BindInteger(sqlite3_stmt statement, int index, int? value)
+    {
+        int result = value is { } number
+            ? raw.sqlite3_bind_int(statement, index, number)
+            : raw.sqlite3_bind_null(statement, index);
+        CheckResult(result, "bind the card expiry field");
+    }
+
+    private static int? ReadInteger(sqlite3_stmt statement, int index)
+        => raw.sqlite3_column_type(statement, index) == raw.SQLITE_NULL
+            ? null : raw.sqlite3_column_int(statement, index);
+}
+
+public sealed record VaultCardSummary(Guid Id, string Title, string? CardholderName)
+{
+    public DateTimeOffset CreatedAt { get; internal init; }
+}
+
+public sealed class VaultCardEntry(string title)
+{
+    public string Title { get; } = title;
+    public string? CardholderName { get; init; }
+    public string? CardNumber { get; init; }
+    public int? ExpiryMonth { get; init; }
+    public int? ExpiryYear { get; init; }
+    public string? ValidationCode { get; init; }
+    public string? Pin { get; init; }
+    public string? Notes { get; init; }
+}

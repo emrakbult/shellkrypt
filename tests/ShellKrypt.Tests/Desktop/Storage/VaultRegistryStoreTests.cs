@@ -24,9 +24,10 @@ public sealed class VaultRegistryStoreTests
                 VaultPath = Path.Combine(directory.FullName, "work.skvault")
             };
 
+            CancellationToken cancellationToken = TestContext.Current.CancellationToken;
             await Task.WhenAll(
-                Task.Run(() => new VaultRegistryStore(directory.FullName).Register(first)),
-                Task.Run(() => new VaultRegistryStore(directory.FullName).Register(second)));
+                Task.Run(() => new VaultRegistryStore(directory.FullName).Register(first), cancellationToken),
+                Task.Run(() => new VaultRegistryStore(directory.FullName).Register(second), cancellationToken));
 
             var store = new VaultRegistryStore(directory.FullName);
             store.Register(first);

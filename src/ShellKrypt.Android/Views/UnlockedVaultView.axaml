@@ -1,0 +1,221 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:storage="using:ShellKrypt.Vault.Storage"
+             x:Class="ShellKrypt.Android.Views.UnlockedVaultView">
+  <Grid Margin="24,20,24,16" RowDefinitions="Auto,Auto,*">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <TextBlock x:Name="VaultName" FontSize="28" FontWeight="SemiBold"
+                 VerticalAlignment="Center" TextWrapping="Wrap" />
+      <Button Grid.Column="1" Content="Lock Vault" Click="OnLockClicked" />
+    </Grid>
+
+    <TextBlock x:Name="ErrorText" Grid.Row="1" Margin="0,12,0,0"
+               TextWrapping="Wrap" IsVisible="False" />
+
+    <ScrollViewer x:Name="ContentArea" Grid.Row="2" Margin="0,20,0,0"
+                  HorizontalScrollBarVisibility="Disabled">
+      <StackPanel>
+        <StackPanel x:Name="ListPage" Spacing="12">
+          <WrapPanel>
+            <Button Content="New Login" Margin="0,0,8,4" Classes="accent" Click="OnNewLoginClicked" />
+            <Button Content="New Card" Margin="0,0,8,4" Classes="accent" Click="OnNewCardClicked" />
+            <Button Content="New OTP" Margin="0,0,0,4" Classes="accent" Click="OnNewOtpClicked" />
+          </WrapPanel>
+          <TextBlock x:Name="EmptyText" Text="No records yet" Opacity="0.75" IsVisible="False" />
+          <TextBlock x:Name="LoginsHeading" Text="Logins" FontWeight="SemiBold" IsVisible="False" />
+          <ItemsControl x:Name="LoginList">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="storage:VaultLoginSummary">
+                <Button Margin="0,0,0,8" Padding="12"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                        Click="OnLoginClicked">
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding AccountName}" TextWrapping="Wrap" Opacity="0.75" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock x:Name="CardsHeading" Text="Cards" FontWeight="SemiBold" IsVisible="False" />
+          <ItemsControl x:Name="CardList">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="storage:VaultCardSummary">
+                <Button Margin="0,0,0,8" Padding="12"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                        Click="OnCardClicked">
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding CardholderName}" TextWrapping="Wrap" Opacity="0.75" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock x:Name="OtpsHeading" Text="OTP" FontWeight="SemiBold" IsVisible="False" />
+          <ItemsControl x:Name="OtpList">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="storage:VaultTotpSummary">
+                <Button Margin="0,0,0,8" Padding="12"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                        Click="OnOtpClicked">
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding AccountName}" TextWrapping="Wrap" Opacity="0.75" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <StackPanel x:Name="LoginForm" Spacing="12" IsVisible="False">
+          <Button Content="Back to Records" Click="OnBackClicked" />
+          <StackPanel Spacing="4">
+            <TextBlock Text="Title" />
+            <TextBox x:Name="TitleInput" AutomationProperties.Name="Title" />
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <TextBlock Text="Website" />
+            <TextBox x:Name="UrlInput" AutomationProperties.Name="Website" LostFocus="OnWebsiteLostFocus" />
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <TextBlock Text="Username" />
+            <TextBox x:Name="UsernameInput" AutomationProperties.Name="Username" />
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <TextBlock Text="Email" />
+            <TextBox x:Name="EmailInput" AutomationProperties.Name="Email" />
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <TextBlock Text="Password" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <TextBox x:Name="PasswordInput" AutomationProperties.Name="Password"
+                       PasswordChar="⦁" IsUndoEnabled="False" />
+              <Button x:Name="GeneratePasswordButton" Grid.Column="1" Content="Generate"
+                      AutomationProperties.Name="Generate password" Click="OnGeneratePasswordClicked" />
+            </Grid>
+          </StackPanel>
+          <StackPanel x:Name="LoginTotpEditor" Spacing="4">
+            <TextBlock Text="TOTP secret (optional)" />
+            <TextBox x:Name="LoginTotpInput" AutomationProperties.Name="TOTP secret"
+                     PlaceholderText="Base32 secret" PasswordChar="⦁" IsUndoEnabled="False" />
+          </StackPanel>
+          <StackPanel x:Name="LoginTotpDetails" Spacing="4" IsVisible="False">
+            <TextBlock Text="One-time code" />
+            <TextBlock x:Name="LoginTotpCode" FontSize="24" FontWeight="SemiBold" />
+            <TextBlock x:Name="LoginTotpRemaining" />
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <TextBlock Text="Notes" />
+            <TextBox x:Name="NotesInput" AutomationProperties.Name="Notes" AcceptsReturn="True"
+                     MinHeight="72" TextWrapping="Wrap" />
+          </StackPanel>
+          <Button x:Name="SaveButton" Content="Save Login" Classes="accent" Click="OnSaveClicked" />
+        </StackPanel>
+
+        <StackPanel x:Name="CardForm" Spacing="12" IsVisible="False">
+          <Button Content="Back to Records" Click="OnBackClicked" />
+          <StackPanel Spacing="4">
+            <TextBlock Text="Title" />
+            <TextBox x:Name="CardTitleInput" AutomationProperties.Name="Title" />
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <TextBlock Text="Cardholder name" />
+            <TextBox x:Name="CardholderNameInput" AutomationProperties.Name="Cardholder name" />
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <TextBlock Text="Card number" />
+            <TextBox x:Name="CardNumberInput" AutomationProperties.Name="Card number"
+                     PasswordChar="⦁" IsUndoEnabled="False" />
+          </StackPanel>
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+            <StackPanel Spacing="4">
+              <TextBlock Text="Expiry month" />
+              <TextBox x:Name="ExpiryMonthInput" AutomationProperties.Name="Expiry month" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="4">
+              <TextBlock Text="Expiry year" />
+              <TextBox x:Name="ExpiryYearInput" AutomationProperties.Name="Expiry year" />
+            </StackPanel>
+          </Grid>
+          <StackPanel Spacing="4">
+            <TextBlock Text="Security code" />
+            <TextBox x:Name="ValidationCodeInput" AutomationProperties.Name="Security code"
+                     PasswordChar="⦁" IsUndoEnabled="False" />
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <TextBlock Text="PIN" />
+            <TextBox x:Name="PinInput" AutomationProperties.Name="PIN"
+                     PasswordChar="⦁" IsUndoEnabled="False" />
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <TextBlock Text="Notes" />
+            <TextBox x:Name="CardNotesInput" AutomationProperties.Name="Notes" AcceptsReturn="True"
+                     MinHeight="72" TextWrapping="Wrap" />
+          </StackPanel>
+          <Button x:Name="SaveCardButton" Content="Save Card" Classes="accent" Click="OnSaveCardClicked" />
+        </StackPanel>
+
+        <StackPanel x:Name="OtpPage" Spacing="12" IsVisible="False">
+          <Button Content="Back to Records" Click="OnBackClicked" />
+          <StackPanel x:Name="OtpEditor" Spacing="12">
+            <StackPanel Spacing="4">
+              <TextBlock Text="Title" />
+              <TextBox x:Name="OtpTitleInput" AutomationProperties.Name="Title" />
+            </StackPanel>
+            <StackPanel Spacing="4">
+              <TextBlock Text="Account name" />
+              <TextBox x:Name="OtpAccountInput" AutomationProperties.Name="Account name" />
+            </StackPanel>
+            <StackPanel Spacing="4">
+              <TextBlock Text="Base32 secret" />
+              <TextBox x:Name="OtpSecretInput" AutomationProperties.Name="Base32 secret"
+                       PasswordChar="⦁" IsUndoEnabled="False" />
+            </StackPanel>
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+              <StackPanel Spacing="4">
+                <TextBlock Text="Algorithm" />
+                <ComboBox x:Name="OtpAlgorithmInput" AutomationProperties.Name="Algorithm" SelectedIndex="0">
+                  <ComboBoxItem Content="SHA1" />
+                  <ComboBoxItem Content="SHA256" />
+                  <ComboBoxItem Content="SHA512" />
+                </ComboBox>
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="4">
+                <TextBlock Text="Digits" />
+                <ComboBox x:Name="OtpDigitsInput" AutomationProperties.Name="Digits" SelectedIndex="0">
+                  <ComboBoxItem Content="6" />
+                  <ComboBoxItem Content="7" />
+                  <ComboBoxItem Content="8" />
+                </ComboBox>
+              </StackPanel>
+              <StackPanel Grid.Column="2" Spacing="4">
+                <TextBlock Text="Period (s)" />
+                <TextBox x:Name="OtpPeriodInput" AutomationProperties.Name="Period in seconds" Text="30" />
+              </StackPanel>
+            </Grid>
+            <StackPanel Spacing="4">
+              <TextBlock Text="Notes" />
+              <TextBox x:Name="OtpNotesInput" AutomationProperties.Name="Notes" AcceptsReturn="True"
+                       MinHeight="72" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Content="Save OTP" Classes="accent" Click="OnSaveOtpClicked" />
+          </StackPanel>
+
+          <StackPanel x:Name="OtpDetails" Spacing="6" IsVisible="False">
+            <TextBlock x:Name="OtpTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock x:Name="OtpAccount" TextWrapping="Wrap" />
+            <TextBlock x:Name="OtpCode" FontSize="32" FontWeight="SemiBold" />
+            <TextBlock x:Name="OtpTimeRemaining" />
+            <TextBlock x:Name="OtpNotes" TextWrapping="Wrap" />
+          </StackPanel>
+        </StackPanel>
+        <TextBlock x:Name="RecordCreatedText" Margin="0,16,0,0" Opacity="0.75"
+                   TextWrapping="Wrap" IsVisible="False" />
+        <TextBlock x:Name="RecordIdText" Margin="0,4,0,0" Opacity="0.75"
+                   TextWrapping="Wrap" IsVisible="False" />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

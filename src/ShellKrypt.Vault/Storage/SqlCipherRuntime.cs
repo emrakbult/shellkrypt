@@ -131,12 +131,24 @@ public static class SqlCipherRuntime
                     $"Could not read the SQLCipher schema. SQLite result: {result}.");
             }
 
+            CheckResult(raw.sqlite3_exec(database, "PRAGMA foreign_keys = ON;"),
+                "enable SQLCipher foreign keys");
+
             return database;
         }
         catch
         {
             database?.Dispose();
             throw;
+        }
+    }
+
+    internal static void CheckResult(int result, string operation, int expected = raw.SQLITE_OK)
+    {
+        if (result != expected)
+        {
+            throw new InvalidOperationException(
+                $"Could not {operation}. SQLite result: {result}.");
         }
     }
 }

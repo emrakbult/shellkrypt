@@ -1,5 +1,27 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.27] - 12/12/2026
+
+### Add login, card, and TOTP records to Android vaults
+
+- Create, list, and open login, card, and TOTP records in encrypted
+  .skvault files using shared item metadata and type-specific tables.
+- Display record UUIDs and creation times in the details view. Store
+  timestamps in UTC and display them in the device's local time zone.
+- Add an optional username and a 24-character password generator to
+  the login form.
+- Complete website addresses with HTTPS when no scheme is supplied.
+  Preserve explicit HTTP and HTTPS addresses.
+- Generate TOTP codes from Base32 secrets and show a countdown until
+  the next code.
+- Save login-linked TOTP as an independent record with its own UUID.
+  Commit the OTP and its login link in the same transaction.
+- Add confirmed vault deletion to the Android vault list and wait for
+  pending database connections to close before enabling list actions.
+- Enable SQLite foreign keys and test record persistence, TOTP output
+  against RFC 6238 vectors, and rollback of failed login and OTP writes.
+- Pass the xUnit cancellation token to the concurrent registry test.
+
 ## [ShellKrypt 0.0.26] - 12/12/2026
 
 ### Add Android support for creating, listing, and unlocking encrypted vaults

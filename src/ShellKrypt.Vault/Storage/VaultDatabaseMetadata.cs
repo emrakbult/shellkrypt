@@ -1,5 +1,6 @@
 using ShellKrypt.Vault.Identity;
 using SQLitePCL;
+using static ShellKrypt.Vault.Storage.SqlCipherRuntime;
 
 namespace ShellKrypt.Vault.Storage;
 
@@ -90,15 +91,6 @@ public static class VaultDatabaseMetadata
 
             CheckResult(result, "finish reading the vault ID", expected: raw.SQLITE_DONE);
             return vaultId;
-        }
-    }
-
-    private static void CheckResult(int result, string operation, int expected = raw.SQLITE_OK)
-    {
-        if (result != expected)
-        {
-            throw new InvalidOperationException(
-                $"Could not {operation}. SQLite result: {result}.");
         }
     }
 }

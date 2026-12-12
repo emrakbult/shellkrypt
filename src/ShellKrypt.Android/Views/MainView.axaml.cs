@@ -3,14 +3,13 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Interactivity;
 using ShellKrypt.Android.Storage;
 using ShellKrypt.Vault.Format;
-using SQLitePCL;
 
 namespace ShellKrypt.Android.Views;
 
 public partial class MainView : UserControl
 {
     private IActivatableLifetime? _activatableLifetime;
-    private sqlite3? _unlockedDatabase;
+    private VaultListEntry? _vaultToDelete;
 
     public MainView()
         => InitializeComponent();
@@ -46,7 +45,7 @@ public partial class MainView : UserControl
     private void OnApplicationDeactivated(object? sender, ActivatedEventArgs e)
     {
         if (e.Kind == ActivationKind.Background
-            && (_unlockedDatabase is not null || VaultPageHost.Content is UnlockVaultView))
+            && (DeleteVaultPage.IsVisible || VaultPageHost.Content is UnlockedVaultView or UnlockVaultView))
         {
             ShowVaultList();
         }
@@ -79,7 +78,7 @@ public partial class MainView : UserControl
 
         var unlockView = new UnlockVaultView { DataContext = vault };
         unlockView.BackRequested += (_, _) => ShowVaultList();
-        unlockView.VaultOpened += (_, database) =>
+        unlockView.VaultOpened += async (_, database) =>
         {
             if (!ReferenceEquals(VaultPageHost.Content, unlockView))
             {
@@ -87,17 +86,53 @@ public partial class MainView : UserControl
                 return;
             }
 
-            _unlockedDatabase = database;
-            HideVaultPage();
-            UnlockedVaultName.Text = vault.Name;
-            UnlockedVaultPage.IsVisible = true;
+            var unlockedVaultView = new UnlockedVaultView();
+            unlockedVaultView.LockRequested += (_, _) => ShowVaultList();
+            ShowVaultPage(unlockedVaultView);
+            await unlockedVaultView.OpenAsync(database, vault.Name);
         };
 
         ShowVaultPage(unlockView);
     }
 
-    private void OnLockVaultClicked(object? sender, RoutedEventArgs e)
+    private void OnDeleteVaultRequested(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Avalonia.Controls.Button { DataContext: VaultListEntry vault })
+        {
+            return;
+        }
+
+        _vaultToDelete = vault;
+        DeleteVaultName.Text = vault.Name;
+        DeleteVaultError.IsVisible = false;
+        VaultListPage.IsVisible = false;
+        DeleteVaultPage.IsVisible = true;
+    }
+
+    private void OnCancelDeleteVaultClicked(object? sender, RoutedEventArgs e)
         => ShowVaultList();
+
+    private async void OnConfirmDeleteVaultClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_vaultToDelete is not { } vault)
+        {
+            return;
+        }
+
+        try
+        {
+            File.Delete(vault.VaultPath);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            DeleteVaultError.Text = "The vault could not be deleted.";
+            DeleteVaultError.IsVisible = true;
+            return;
+        }
+
+        ShowVaultList();
+        await LoadVaultsAsync();
+    }
 
     private void ShowVaultPage(Control page)
     {
@@ -112,18 +147,38 @@ public partial class MainView : UserControl
         VaultPageHost.Content = null;
     }
 
-    private void ShowVaultList()
+    private async void ShowVaultList()
     {
-        _unlockedDatabase?.Dispose();
-        _unlockedDatabase = null;
-        UnlockedVaultPage.IsVisible = false;
+        Task closing = VaultPageHost.Content switch
+        {
+            UnlockedVaultView unlockedVaultView => unlockedVaultView.CloseAsync(),
+            UnlockVaultView unlockVaultView => unlockVaultView.OpeningTask,
+            _ => Task.CompletedTask
+        };
+
+        _vaultToDelete = null;
+        DeleteVaultPage.IsVisible = false;
         HideVaultPage();
         VaultListPage.IsVisible = true;
+
+        if (!closing.IsCompletedSuccessfully)
+        {
+            VaultListPage.IsEnabled = false;
+            try
+            {
+                await closing;
+            }
+            finally
+            {
+                VaultListPage.IsEnabled = true;
+            }
+        }
     }
 
     private async Task LoadVaultsAsync()
     {
         NewVaultButton.IsEnabled = false;
+        VaultList.IsEnabled = false;
         VaultListEntry[] vaults = [];
         string status = "No vaults yet";
 
@@ -138,6 +193,7 @@ public partial class MainView : UserControl
         finally
         {
             NewVaultButton.IsEnabled = true;
+            VaultList.IsEnabled = true;
         }
 
         VaultList.ItemsSource = vaults;
@@ -166,13 +222,12 @@ public partial class MainView : UserControl
         catch (Exception exception) when (
             exception is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            return new VaultListEntry(fileName, "Vault file unavailable.");
+            return new VaultListEntry(fileName, "Vault file unavailable.", path, CanUnlock: false);
         }
     }
 }
 
-public sealed record VaultListEntry(string Name, string Details, string? VaultPath = null)
+public sealed record VaultListEntry(string Name, string Details, string VaultPath, bool CanUnlock = true)
 {
     public bool HasDetails => !string.IsNullOrWhiteSpace(Details);
-    public bool CanUnlock => VaultPath is not null;
 }

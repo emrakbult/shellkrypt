@@ -11,13 +11,14 @@ public partial class UnlockVaultView : UserControl
 {
     internal event EventHandler? BackRequested;
     internal event EventHandler<sqlite3>? VaultOpened;
+    internal Task OpeningTask { get; private set; } = Task.CompletedTask;
 
     public UnlockVaultView()
         => InitializeComponent();
 
     private async void OnUnlockClicked(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not VaultListEntry { VaultPath: { } path })
+        if (!OpeningTask.IsCompleted || DataContext is not VaultListEntry { CanUnlock: true } vault)
         {
             return;
         }
@@ -28,6 +29,12 @@ public partial class UnlockVaultView : UserControl
             return;
         }
 
+        OpeningTask = OpenVaultAsync(vault.VaultPath, password);
+        await OpeningTask;
+    }
+
+    private async Task OpenVaultAsync(string path, string password)
+    {
         byte[] passwordBytes = Encoding.UTF8.GetBytes(password);
         PasswordInput.Clear();
         ErrorText.IsVisible = false;

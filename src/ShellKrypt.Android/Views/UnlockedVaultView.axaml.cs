@@ -1,0 +1,385 @@
+using System.Globalization;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using ShellKrypt.Vault.Cryptography;
+using ShellKrypt.Vault.Storage;
+using SQLitePCL;
+
+namespace ShellKrypt.Android.Views;
+
+public partial class UnlockedVaultView : UserControl
+{
+    private sqlite3? _database;
+    private bool _isBusy;
+    private TaskCompletionSource? _databaseClosed;
+
+    internal event EventHandler? LockRequested;
+
+    public UnlockedVaultView()
+    {
+        InitializeComponent();
+        _totpTimer.Tick += (_, _) => UpdateTotpCode();
+    }
+
+    internal Task OpenAsync(sqlite3 database, string name)
+    {
+        _database = database;
+        VaultName.Text = name;
+        return RefreshRecordsAsync();
+    }
+
+    internal Task CloseAsync()
+    {
+        sqlite3? database = _database;
+        _database = null;
+
+        if (_isBusy)
+        {
+            _databaseClosed ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+        else
+        {
+            database?.Dispose();
+        }
+
+        SetLoginFields(null);
+        SetCardFields(null);
+        ClearOtpPage();
+        ClearRecordMetadata();
+        LoginList.ItemsSource = null;
+        CardList.ItemsSource = null;
+        OtpList.ItemsSource = null;
+        return _databaseClosed?.Task ?? Task.CompletedTask;
+    }
+
+    private void OnLockClicked(object? sender, RoutedEventArgs e)
+        => LockRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnNewLoginClicked(object? sender, RoutedEventArgs e)
+        => ShowForm(LoginForm);
+
+    private async void OnLoginClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Avalonia.Controls.Button { DataContext: VaultLoginSummary login })
+        {
+            return;
+        }
+
+        await RunStorageActionAsync(database =>
+        {
+            VaultLoginEntry? entry = new VaultLoginStore(database).Find(login.Id);
+            VaultTotpEntry? otp = entry?.OtpItemId is { } otpId
+                ? new VaultTotpStore(database).Find(otpId) : null;
+            return (Login: entry, Otp: otp);
+        }, details =>
+        {
+            if (details.Login is null)
+            {
+                ShowError("This login is no longer available.");
+                return;
+            }
+
+            SetLoginFields(details.Login);
+            ShowRecordDetails(LoginForm, login.Id, login.CreatedAt);
+            if (details.Otp is { } otp)
+            {
+                LoginTotpDetails.IsVisible = true;
+                StartTotpCode(LoginTotpCode, LoginTotpRemaining, otp.Secret, otp.Algorithm,
+                    otp.Digits, otp.PeriodSeconds);
+            }
+        }, "The login could not be loaded.");
+    }
+
+    private void OnNewCardClicked(object? sender, RoutedEventArgs e)
+        => ShowForm(CardForm);
+
+    private async void OnCardClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Avalonia.Controls.Button { DataContext: VaultCardSummary card })
+        {
+            return;
+        }
+
+        await RunStorageActionAsync(database => new VaultCardStore(database).Find(card.Id), entry =>
+        {
+            if (entry is null)
+            {
+                ShowError("This card is no longer available.");
+                return;
+            }
+
+            SetCardFields(entry);
+            ShowRecordDetails(CardForm, card.Id, card.CreatedAt);
+        }, "The card could not be loaded.");
+    }
+
+    private void OnBackClicked(object? sender, RoutedEventArgs e)
+        => ShowList();
+
+    private void OnGeneratePasswordClicked(object? sender, RoutedEventArgs e)
+        => PasswordInput.Text = PasswordGenerator.Generate();
+
+    private void OnWebsiteLostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (!UrlInput.IsReadOnly)
+        {
+            UrlInput.Text = NormalizeWebsite(UrlInput.Text);
+        }
+    }
+
+    private async void OnSaveClicked(object? sender, RoutedEventArgs e)
+    {
+        string title = TitleInput.Text?.Trim() ?? "";
+        if (title.Length == 0)
+        {
+            ShowError("Enter a title.");
+            return;
+        }
+
+        string? url = NormalizeWebsite(UrlInput.Text);
+        string? username = OptionalText(UsernameInput.Text);
+        string? email = OptionalText(EmailInput.Text);
+        string? password = OptionalText(PasswordInput.Text);
+        string? notes = OptionalText(NotesInput.Text);
+        string? totpSecret = string.IsNullOrWhiteSpace(LoginTotpInput.Text) ? null : LoginTotpInput.Text;
+
+        await SaveRecordAsync(database => new VaultLoginStore(database).Add(
+            title, url, email, password, notes, username, totpSecret), "The login could not be saved.");
+    }
+
+    private async void OnSaveCardClicked(object? sender, RoutedEventArgs e)
+    {
+        string title = CardTitleInput.Text?.Trim() ?? "";
+        if (title.Length == 0)
+        {
+            ShowError("Enter a title.");
+            return;
+        }
+
+        if (!TryReadOptionalInteger(ExpiryMonthInput.Text, out int? month) || month is < 1 or > 12)
+        {
+            ShowError("Enter an expiry month between 1 and 12, or leave it blank.");
+            return;
+        }
+
+        if (!TryReadOptionalInteger(ExpiryYearInput.Text, out int? year) || year is < 1)
+        {
+            ShowError("Enter a positive expiry year, or leave it blank.");
+            return;
+        }
+
+        var card = new VaultCardEntry(title)
+        {
+            CardholderName = OptionalText(CardholderNameInput.Text),
+            CardNumber = OptionalText(CardNumberInput.Text),
+            ExpiryMonth = month,
+            ExpiryYear = year,
+            ValidationCode = OptionalText(ValidationCodeInput.Text),
+            Pin = OptionalText(PinInput.Text),
+            Notes = OptionalText(CardNotesInput.Text)
+        };
+
+        await SaveRecordAsync(database => new VaultCardStore(database).Add(card), "The card could not be saved.");
+    }
+
+    private async Task SaveRecordAsync(Func<sqlite3, Guid> save, string errorMessage)
+    {
+        try
+        {
+            if (await RunStorageActionAsync(save, _ => ShowList(), errorMessage))
+            {
+                await RefreshRecordsAsync();
+            }
+        }
+        catch (FormatException)
+        {
+            if (_database is not null)
+            {
+                ShowError("Enter a valid Base32 secret.");
+            }
+        }
+    }
+
+    private Task RefreshRecordsAsync()
+        => RunStorageActionAsync(database => (Logins: new VaultLoginStore(database).List(),
+            Cards: new VaultCardStore(database).List(), Otps: new VaultTotpStore(database).List()), records =>
+        {
+            LoginList.ItemsSource = records.Logins;
+            CardList.ItemsSource = records.Cards;
+            OtpList.ItemsSource = records.Otps;
+            LoginsHeading.IsVisible = records.Logins.Count > 0;
+            CardsHeading.IsVisible = records.Cards.Count > 0;
+            OtpsHeading.IsVisible = records.Otps.Count > 0;
+            EmptyText.IsVisible = !LoginsHeading.IsVisible && !CardsHeading.IsVisible && !OtpsHeading.IsVisible;
+        }, "Records could not be loaded.");
+
+    private async Task<bool> RunStorageActionAsync<T>(
+        Func<sqlite3, T> operation, Action<T> onSuccess, string errorMessage)
+    {
+        if (_database is not { } database || _isBusy)
+        {
+            return false;
+        }
+
+        _isBusy = true;
+        ContentArea.IsEnabled = false;
+        ErrorText.IsVisible = false;
+
+        T result;
+        try
+        {
+            result = await Task.Run(() => operation(database));
+        }
+        catch (InvalidOperationException)
+        {
+            if (_database is not null)
+            {
+                ShowError(errorMessage);
+            }
+
+            return false;
+        }
+        finally
+        {
+            _isBusy = false;
+            if (_database is null)
+            {
+                database.Dispose();
+                _databaseClosed?.TrySetResult();
+            }
+            else
+            {
+                ContentArea.IsEnabled = true;
+            }
+        }
+
+        if (_database is null)
+        {
+            return false;
+        }
+
+        onSuccess(result);
+        return true;
+    }
+
+    private void SetLoginFields(VaultLoginEntry? entry)
+    {
+        bool isReadOnly = entry is not null;
+        SetInput(TitleInput, entry?.Title, isReadOnly);
+        SetInput(UrlInput, entry?.Url, isReadOnly);
+        SetInput(UsernameInput, entry?.Username, isReadOnly);
+        SetInput(EmailInput, entry?.Email, isReadOnly);
+        SetInput(PasswordInput, entry?.Password, isReadOnly);
+        SetInput(NotesInput, entry?.Notes, isReadOnly);
+        LoginTotpInput.Clear();
+        LoginTotpEditor.IsVisible = !isReadOnly;
+        LoginTotpDetails.IsVisible = false;
+        GeneratePasswordButton.IsVisible = !isReadOnly;
+        SaveButton.IsVisible = !isReadOnly;
+    }
+
+    private void SetCardFields(VaultCardEntry? entry)
+    {
+        bool isReadOnly = entry is not null;
+        SetInput(CardTitleInput, entry?.Title, isReadOnly);
+        SetInput(CardholderNameInput, entry?.CardholderName, isReadOnly);
+        SetInput(CardNumberInput, entry?.CardNumber, isReadOnly);
+        SetInput(ExpiryMonthInput, entry?.ExpiryMonth?.ToString(CultureInfo.InvariantCulture), isReadOnly);
+        SetInput(ExpiryYearInput, entry?.ExpiryYear?.ToString(CultureInfo.InvariantCulture), isReadOnly);
+        SetInput(ValidationCodeInput, entry?.ValidationCode, isReadOnly);
+        SetInput(PinInput, entry?.Pin, isReadOnly);
+        SetInput(CardNotesInput, entry?.Notes, isReadOnly);
+        SaveCardButton.IsVisible = !isReadOnly;
+    }
+
+    private void ShowForm(Panel form)
+    {
+        ErrorText.IsVisible = false;
+        ListPage.IsVisible = false;
+        LoginForm.IsVisible = ReferenceEquals(form, LoginForm);
+        CardForm.IsVisible = ReferenceEquals(form, CardForm);
+        OtpPage.IsVisible = ReferenceEquals(form, OtpPage);
+        ContentArea.Offset = default;
+    }
+
+    private void ShowRecordDetails(Panel form, Guid id, DateTimeOffset createdAt)
+    {
+        ShowForm(form);
+        string localTime = createdAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+        RecordCreatedText.Text = $"Created {localTime}";
+        RecordIdText.Text = $"Item ID {id:D}";
+        RecordCreatedText.IsVisible = true;
+        RecordIdText.IsVisible = true;
+    }
+
+    private void ClearRecordMetadata()
+    {
+        RecordCreatedText.Text = null;
+        RecordIdText.Text = null;
+        RecordCreatedText.IsVisible = false;
+        RecordIdText.IsVisible = false;
+    }
+
+    private void ShowList()
+    {
+        SetLoginFields(null);
+        SetCardFields(null);
+        ClearOtpPage();
+        ClearRecordMetadata();
+        ErrorText.IsVisible = false;
+        LoginForm.IsVisible = false;
+        CardForm.IsVisible = false;
+        OtpPage.IsVisible = false;
+        ListPage.IsVisible = true;
+        ContentArea.Offset = default;
+    }
+
+    private static void SetInput(TextBox input, string? value, bool isReadOnly)
+    {
+        input.Text = value;
+        input.IsReadOnly = isReadOnly;
+    }
+
+    private void ShowError(string message)
+    {
+        ErrorText.Text = message;
+        ErrorText.IsVisible = true;
+    }
+
+    private static string? OptionalText(string? text)
+        => string.IsNullOrEmpty(text) ? null : text;
+
+    private static string? NormalizeWebsite(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        string website = text.Trim();
+        if (website.Contains("://", StringComparison.Ordinal))
+        {
+            return website;
+        }
+
+        return Uri.TryCreate($"https://{website}", UriKind.Absolute, out Uri? uri) && uri.UserInfo.Length == 0
+            ? uri.AbsoluteUri : website;
+    }
+
+    private static bool TryReadOptionalInteger(string? text, out int? number)
+    {
+        number = null;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return true;
+        }
+
+        if (!int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int parsed))
+        {
+            return false;
+        }
+
+        number = parsed;
+        return true;
+    }
+}
