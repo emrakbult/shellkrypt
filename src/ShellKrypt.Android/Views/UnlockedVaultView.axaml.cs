@@ -1,4 +1,5 @@
 using System.Globalization;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using ShellKrypt.Vault.Cryptography;
@@ -19,6 +20,7 @@ public partial class UnlockedVaultView : UserControl
     {
         InitializeComponent();
         _totpTimer.Tick += (_, _) => UpdateTotpCode();
+        CardNumberInput.TextChanged += (_, _) => UpdateCardNumberWarning();
     }
 
     internal Task OpenAsync(sqlite3 database, string name)
@@ -119,6 +121,16 @@ public partial class UnlockedVaultView : UserControl
     private void OnGeneratePasswordClicked(object? sender, RoutedEventArgs e)
         => PasswordInput.Text = PasswordGenerator.Generate();
 
+    private void OnTogglePasswordVisibilityClicked(object? sender, RoutedEventArgs e)
+        => SetPasswordVisibility(!PasswordInput.RevealPassword);
+
+    private void SetPasswordVisibility(bool visible)
+    {
+        PasswordInput.RevealPassword = visible;
+        PasswordVisibilityButton.Content = visible ? "Hide" : "Show";
+        AutomationProperties.SetName(PasswordVisibilityButton, visible ? "Hide password" : "Show password");
+    }
+
     private void OnWebsiteLostFocus(object? sender, RoutedEventArgs e)
     {
         if (!UrlInput.IsReadOnly)
@@ -191,11 +203,11 @@ public partial class UnlockedVaultView : UserControl
                 await RefreshRecordsAsync();
             }
         }
-        catch (FormatException)
+        catch (FormatException exception)
         {
             if (_database is not null)
             {
-                ShowError("Enter a valid Base32 secret.");
+                ShowError(exception.Message);
             }
         }
     }
@@ -269,6 +281,7 @@ public partial class UnlockedVaultView : UserControl
         SetInput(UrlInput, entry?.Url, isReadOnly);
         SetInput(UsernameInput, entry?.Username, isReadOnly);
         SetInput(EmailInput, entry?.Email, isReadOnly);
+        SetPasswordVisibility(false);
         SetInput(PasswordInput, entry?.Password, isReadOnly);
         SetInput(NotesInput, entry?.Notes, isReadOnly);
         LoginTotpInput.Clear();
@@ -289,7 +302,16 @@ public partial class UnlockedVaultView : UserControl
         SetInput(ValidationCodeInput, entry?.ValidationCode, isReadOnly);
         SetInput(PinInput, entry?.Pin, isReadOnly);
         SetInput(CardNotesInput, entry?.Notes, isReadOnly);
+        UpdateCardNumberWarning();
         SaveCardButton.IsVisible = !isReadOnly;
+    }
+
+    private void UpdateCardNumberWarning()
+    {
+        string? number = CardNumberInput.Text;
+        CardNumberWarning.IsVisible = !CardNumberInput.IsReadOnly
+            && !string.IsNullOrWhiteSpace(number)
+            && !CardNumberValidator.PassesLuhn(number);
     }
 
     private void ShowForm(Panel form)

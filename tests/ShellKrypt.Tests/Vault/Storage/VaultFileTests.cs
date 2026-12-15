@@ -221,9 +221,11 @@ public sealed class VaultFileTests
     }
 
     [Theory]
-    [InlineData(9, 2030)]
-    [InlineData(null, null)]
-    public void CardCanBeReadAfterReopeningVaultWithLogin(int? expiryMonth, int? expiryYear)
+    [InlineData(9, 2030, "007", "0123")]
+    [InlineData(null, null, null, null)]
+    [InlineData(9, 2030, "0007", "012345678901")]
+    public void CardCanBeReadAfterReopeningVaultWithLogin(
+        int? expiryMonth, int? expiryYear, string? securityCode, string? pin)
     {
         DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
 
@@ -252,8 +254,8 @@ public sealed class VaultFileTests
                     CardNumber = "0012 3456 7890 0123",
                     ExpiryMonth = expiryMonth,
                     ExpiryYear = expiryYear,
-                    ValidationCode = "007",
-                    Pin = "0123",
+                    ValidationCode = securityCode,
+                    Pin = pin,
                     Notes = "Test card"
                 });
             }
@@ -276,9 +278,44 @@ public sealed class VaultFileTests
             Assert.Equal("0012 3456 7890 0123", card.CardNumber);
             Assert.Equal(expiryMonth, card.ExpiryMonth);
             Assert.Equal(expiryYear, card.ExpiryYear);
-            Assert.Equal("007", card.ValidationCode);
-            Assert.Equal("0123", card.Pin);
+            Assert.Equal(securityCode, card.ValidationCode);
+            Assert.Equal(pin, card.Pin);
             Assert.Equal("Test card", card.Notes);
+        }
+        catch (DllNotFoundException)
+        {
+            Assert.Skip("The native SQLCipher and ShellKrypt VFS libraries are required.");
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("01", null)]
+    [InlineData("00000", null)]
+    [InlineData("12a", null)]
+    [InlineData(null, "012")]
+    [InlineData(null, "0123456789012")]
+    [InlineData(null, "012٣")]
+    public void CardRejectsInvalidSecurityCodeOrPin(string? securityCode, string? pin)
+    {
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+
+        try
+        {
+            string path = Path.Combine(directory.FullName, "test.skvault");
+            byte[] masterPassword = "ShellKrypt test password"u8.ToArray();
+            VaultFile.Create(path, "Test vault", masterPassword,
+                memoryCostKiB: 1024, iterations: 3, parallelism: 2);
+
+            using sqlite3 database = VaultFile.Open(path, masterPassword);
+            var cards = new VaultCardStore(database);
+            var card = new VaultCardEntry("Example card") { ValidationCode = securityCode, Pin = pin };
+
+            Assert.Throws<FormatException>(() => cards.Add(card));
+            Assert.Empty(cards.List());
         }
         catch (DllNotFoundException)
         {

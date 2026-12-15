@@ -28,6 +28,18 @@ public sealed class VaultCardStore(sqlite3 database)
             throw new ArgumentOutOfRangeException(nameof(card), "The expiry month must be between 1 and 12.");
         }
 
+        if (card.ValidationCode is { Length: > 0 } securityCode
+            && (securityCode.Length is < 3 or > 4 || securityCode.Any(character => !char.IsAsciiDigit(character))))
+        {
+            throw new FormatException("Enter a security code of 3 or 4 digits, or leave it blank.");
+        }
+
+        if (card.Pin is { Length: > 0 } pin
+            && (pin.Length is < 4 or > 12 || pin.Any(character => !char.IsAsciiDigit(character))))
+        {
+            throw new FormatException("Enter a PIN of 4 to 12 digits, or leave it blank.");
+        }
+
         return new VaultItemStore(database).Add("card", card.Title, CreateCardsTable,
             idBytes => InsertCard(idBytes, card));
     }

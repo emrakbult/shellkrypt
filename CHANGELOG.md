@@ -1,5 +1,18 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.28] - 15/12/2026
+
+### Add login password controls and validate card details
+
+- Add a Show/Hide control and mask passwords when opening a login.
+- Support configurable password length and character groups, with
+  24 characters as the default.
+- Show a non-blocking warning when a card number fails the Luhn check.
+- Validate optional PINs and security codes before saving. Accept
+  4–12 digits for PINs and 3 or 4 digits for security codes.
+- Test password generation options, Luhn validation, and card field
+  boundaries, including preservation of leading zeroes.
+
 ## [ShellKrypt 0.0.27] - 12/12/2026
 
 ### Add login, card, and TOTP records to Android vaults

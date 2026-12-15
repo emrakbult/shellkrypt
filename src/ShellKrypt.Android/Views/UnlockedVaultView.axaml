@@ -89,10 +89,12 @@
           </StackPanel>
           <StackPanel Spacing="4">
             <TextBlock Text="Password" />
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
               <TextBox x:Name="PasswordInput" AutomationProperties.Name="Password"
                        PasswordChar="⦁" IsUndoEnabled="False" />
-              <Button x:Name="GeneratePasswordButton" Grid.Column="1" Content="Generate"
+              <Button x:Name="PasswordVisibilityButton" Grid.Column="1" Content="Show"
+                      AutomationProperties.Name="Show password" Click="OnTogglePasswordVisibilityClicked" />
+              <Button x:Name="GeneratePasswordButton" Grid.Column="2" Content="Generate"
                       AutomationProperties.Name="Generate password" Click="OnGeneratePasswordClicked" />
             </Grid>
           </StackPanel>
@@ -128,6 +130,8 @@
             <TextBlock Text="Card number" />
             <TextBox x:Name="CardNumberInput" AutomationProperties.Name="Card number"
                      PasswordChar="⦁" IsUndoEnabled="False" />
+            <TextBlock x:Name="CardNumberWarning" Text="Check the card number."
+                       TextWrapping="Wrap" IsVisible="False" />
           </StackPanel>
           <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
             <StackPanel Spacing="4">
