@@ -13,6 +13,8 @@ public partial class UnlockedVaultView : UserControl
     private sqlite3? _database;
     private bool _isBusy;
     private TaskCompletionSource? _databaseClosed;
+    private VaultLoginSummary? _openLogin;
+    private bool _hasLinkedLoginOtp;
 
     internal event EventHandler? LockRequested;
 
@@ -67,7 +69,11 @@ public partial class UnlockedVaultView : UserControl
             return;
         }
 
-        await RunStorageActionAsync(database =>
+        await OpenLoginAsync(login);
+    }
+
+    private Task OpenLoginAsync(VaultLoginSummary login)
+        => RunStorageActionAsync(database =>
         {
             VaultLoginEntry? entry = new VaultLoginStore(database).Find(login.Id);
             VaultTotpEntry? otp = entry?.OtpItemId is { } otpId
@@ -81,7 +87,8 @@ public partial class UnlockedVaultView : UserControl
                 return;
             }
 
-            SetLoginFields(details.Login);
+            StopTotpCode();
+            SetLoginFields(details.Login, login);
             ShowRecordDetails(LoginForm, login.Id, login.CreatedAt);
             if (details.Otp is { } otp)
             {
@@ -90,7 +97,6 @@ public partial class UnlockedVaultView : UserControl
                     otp.Digits, otp.PeriodSeconds);
             }
         }, "The login could not be loaded.");
-    }
 
     private void OnNewCardClicked(object? sender, RoutedEventArgs e)
         => ShowForm(CardForm);
@@ -117,6 +123,21 @@ public partial class UnlockedVaultView : UserControl
 
     private void OnBackClicked(object? sender, RoutedEventArgs e)
         => ShowList();
+
+    private void OnEditLoginClicked(object? sender, RoutedEventArgs e)
+    {
+        SetPasswordVisibility(false);
+        SetLoginEditable(true);
+        ErrorText.IsVisible = false;
+    }
+
+    private async void OnCancelLoginEditClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_openLogin is { } login)
+        {
+            await OpenLoginAsync(login);
+        }
+    }
 
     private void OnGeneratePasswordClicked(object? sender, RoutedEventArgs e)
         => PasswordInput.Text = PasswordGenerator.Generate();
@@ -155,8 +176,14 @@ public partial class UnlockedVaultView : UserControl
         string? notes = OptionalText(NotesInput.Text);
         string? totpSecret = string.IsNullOrWhiteSpace(LoginTotpInput.Text) ? null : LoginTotpInput.Text;
 
-        await SaveRecordAsync(database => new VaultLoginStore(database).Add(
-            title, url, email, password, notes, username, totpSecret), "The login could not be saved.");
+        Guid? loginId = _openLogin?.Id;
+        await SaveRecordAsync(database =>
+        {
+            var store = new VaultLoginStore(database);
+            return loginId is { } id
+                ? store.Update(id, new VaultLoginEntry(title, url, email, password, notes, username), totpSecret)
+                : store.Add(title, url, email, password, notes, username, totpSecret);
+        }, "The login could not be saved.");
     }
 
     private async void OnSaveCardClicked(object? sender, RoutedEventArgs e)
@@ -274,21 +301,36 @@ public partial class UnlockedVaultView : UserControl
         return true;
     }
 
-    private void SetLoginFields(VaultLoginEntry? entry)
+    private void SetLoginFields(VaultLoginEntry? entry, VaultLoginSummary? login = null)
     {
-        bool isReadOnly = entry is not null;
-        SetInput(TitleInput, entry?.Title, isReadOnly);
-        SetInput(UrlInput, entry?.Url, isReadOnly);
-        SetInput(UsernameInput, entry?.Username, isReadOnly);
-        SetInput(EmailInput, entry?.Email, isReadOnly);
+        _openLogin = login;
+        _hasLinkedLoginOtp = entry?.OtpItemId is not null;
+        TitleInput.Text = entry?.Title;
+        UrlInput.Text = entry?.Url;
+        UsernameInput.Text = entry?.Username;
+        EmailInput.Text = entry?.Email;
         SetPasswordVisibility(false);
-        SetInput(PasswordInput, entry?.Password, isReadOnly);
-        SetInput(NotesInput, entry?.Notes, isReadOnly);
+        PasswordInput.Text = entry?.Password;
+        NotesInput.Text = entry?.Notes;
         LoginTotpInput.Clear();
-        LoginTotpEditor.IsVisible = !isReadOnly;
         LoginTotpDetails.IsVisible = false;
-        GeneratePasswordButton.IsVisible = !isReadOnly;
-        SaveButton.IsVisible = !isReadOnly;
+        SetLoginEditable(entry is null);
+    }
+
+    private void SetLoginEditable(bool editable)
+    {
+        TitleInput.IsReadOnly = !editable;
+        UrlInput.IsReadOnly = !editable;
+        UsernameInput.IsReadOnly = !editable;
+        EmailInput.IsReadOnly = !editable;
+        PasswordInput.IsReadOnly = !editable;
+        NotesInput.IsReadOnly = !editable;
+        LoginTotpEditor.IsVisible = editable && !_hasLinkedLoginOtp;
+        GeneratePasswordButton.IsVisible = editable;
+        EditLoginButton.IsVisible = !editable;
+        CancelLoginEditButton.IsVisible = editable && _openLogin is not null;
+        SaveButton.Content = _openLogin is null ? "Save Login" : "Save Changes";
+        SaveButton.IsVisible = editable;
     }
 
     private void SetCardFields(VaultCardEntry? entry)

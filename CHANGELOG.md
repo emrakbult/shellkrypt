@@ -1,5 +1,13 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.29] - 27/12/2026
+
+### Move vault file deletion into the shared Vault library
+
+- Add VaultFile.Delete to validate the path and delete the .skvault file.
+- Route Android’s vault deletion through the shared method.
+- Preserve the confirmation, error handling, and vault list refresh flow.
+
 ## [ShellKrypt 0.0.28] - 15/12/2026
 
 ### Add login password controls and validate card details

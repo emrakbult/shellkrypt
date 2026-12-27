@@ -127,6 +127,12 @@ public static class VaultFile
         }
     }
 
+    public static void Delete(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        File.Delete(path);
+    }
+
     private static void WriteNewVaultFile(
     string path, byte[] header, ReadOnlySpan<byte> sqlCipherKey, Guid vaultId)
     {

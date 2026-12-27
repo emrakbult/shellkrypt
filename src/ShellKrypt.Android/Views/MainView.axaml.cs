@@ -3,6 +3,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Interactivity;
 using ShellKrypt.Android.Storage;
 using ShellKrypt.Vault.Format;
+using ShellKrypt.Vault.Storage;
 
 namespace ShellKrypt.Android.Views;
 
@@ -121,7 +122,7 @@ public partial class MainView : UserControl
 
         try
         {
-            File.Delete(vault.VaultPath);
+            VaultFile.Delete(vault.VaultPath);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

@@ -23,39 +23,97 @@ public sealed class VaultLoginStore(sqlite3 database)
         string? username = null, string? totpSecret = null)
         => new VaultItemStore(database).Add("login", title, CreateLoginsTable, idBytes =>
         {
-            var otpStore = new VaultTotpStore(database);
-            otpStore.EnsureTable();
+            new VaultTotpStore(database).EnsureTable();
+            var entry = new VaultLoginEntry(title, url, email, password, notes, username);
+            Guid? otpItemId = totpSecret is null ? null : InsertLinkedTotp(entry, totpSecret);
 
-            Guid? otpItemId = null;
-            if (totpSecret is not null)
-            {
-                otpItemId = otpStore.Insert(new VaultTotpEntry(title, totpSecret)
-                {
-                    AccountName = string.IsNullOrWhiteSpace(username) ? email : username
-                });
-            }
-
-            int result = raw.sqlite3_prepare_v2(database, """
+            WriteLoginFields("""
                 INSERT INTO logins (item_id, url, email, password, notes, username, otp_item_id)
                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7);
+                """, idBytes, entry, otpItemId);
+        });
+
+    public Guid Update(Guid id, VaultLoginEntry entry, string? totpSecret = null)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        ArgumentException.ThrowIfNullOrWhiteSpace(entry.Title);
+        string title = entry.Title.Trim();
+
+        return new VaultItemStore(database).Write(() =>
+        {
+            VaultLoginEntry current = Find(id) ?? throw new InvalidOperationException("The login no longer exists.");
+            Guid? otpItemId = current.OtpItemId;
+            if (totpSecret is not null)
+            {
+                if (otpItemId is not null)
+                {
+                    throw new InvalidOperationException("The login already has a linked OTP.");
+                }
+
+                otpItemId = InsertLinkedTotp(entry, totpSecret);
+            }
+
+            bool fieldsChanged = current.Url != entry.Url || current.Email != entry.Email
+                || current.Password != entry.Password || current.Notes != entry.Notes
+                || current.Username != entry.Username || current.OtpItemId != otpItemId;
+            if (!fieldsChanged && current.Title == title)
+            {
+                return id;
+            }
+
+            byte[] idBytes = UuidCodec.ToBytes(id);
+            int result = raw.sqlite3_prepare_v2(database, """
+                UPDATE items SET title = ?2, updated_at = ?3 WHERE id = ?1 AND type = 'login';
                 """, out sqlite3_stmt statement);
 
             using (statement)
             {
-                CheckResult(result, "prepare the login insert");
+                CheckResult(result, "prepare the login item update");
                 CheckResult(raw.sqlite3_bind_blob(statement, 1, idBytes), "bind the login ID");
-                BindText(statement, 2, url);
-                BindText(statement, 3, email);
-                BindText(statement, 4, password);
-                BindText(statement, 5, notes);
-                BindText(statement, 6, username);
-                int otpResult = otpItemId is { } id
-                    ? raw.sqlite3_bind_blob(statement, 7, UuidCodec.ToBytes(id))
-                    : raw.sqlite3_bind_null(statement, 7);
-                CheckResult(otpResult, "bind the login OTP ID");
-                CheckResult(raw.sqlite3_step(statement), "insert the login", raw.SQLITE_DONE);
+                BindText(statement, 2, title);
+                long updatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                CheckResult(raw.sqlite3_bind_int64(statement, 3, updatedAt), "bind the login update time");
+                CheckResult(raw.sqlite3_step(statement), "update the login item", raw.SQLITE_DONE);
             }
+
+            if (fieldsChanged)
+            {
+                WriteLoginFields("""
+                    UPDATE logins SET url = ?2, email = ?3, password = ?4, notes = ?5,
+                                      username = ?6, otp_item_id = ?7 WHERE item_id = ?1;
+                    """, idBytes, entry, otpItemId);
+            }
+
+            return id;
         });
+    }
+
+    private Guid InsertLinkedTotp(VaultLoginEntry entry, string secret)
+        => new VaultTotpStore(database).Insert(new VaultTotpEntry(entry.Title, secret)
+        {
+            AccountName = string.IsNullOrWhiteSpace(entry.Username) ? entry.Email : entry.Username
+        });
+
+    private void WriteLoginFields(string sql, byte[] idBytes, VaultLoginEntry entry, Guid? otpItemId)
+    {
+        int result = raw.sqlite3_prepare_v2(database, sql, out sqlite3_stmt statement);
+
+        using (statement)
+        {
+            CheckResult(result, "prepare the login write");
+            CheckResult(raw.sqlite3_bind_blob(statement, 1, idBytes), "bind the login ID");
+            BindText(statement, 2, entry.Url);
+            BindText(statement, 3, entry.Email);
+            BindText(statement, 4, entry.Password);
+            BindText(statement, 5, entry.Notes);
+            BindText(statement, 6, entry.Username);
+            int otpResult = otpItemId is { } id
+                ? raw.sqlite3_bind_blob(statement, 7, UuidCodec.ToBytes(id))
+                : raw.sqlite3_bind_null(statement, 7);
+            CheckResult(otpResult, "bind the login OTP ID");
+            CheckResult(raw.sqlite3_step(statement), "write the login", raw.SQLITE_DONE);
+        }
+    }
 
     public IReadOnlyList<VaultLoginSummary> List()
     {

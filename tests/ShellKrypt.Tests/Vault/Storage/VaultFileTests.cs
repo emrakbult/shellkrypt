@@ -168,6 +168,91 @@ public sealed class VaultFileTests
     }
 
     [Fact]
+    public void LoginUpdatePreservesIdentityAndLinkedOtpAfterReopening()
+    {
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+
+        try
+        {
+            string path = Path.Combine(directory.FullName, "test.skvault");
+            byte[] password = "ShellKrypt test password"u8.ToArray();
+            VaultFile.Create(path, "Test vault", password, memoryCostKiB: 1024, iterations: 3, parallelism: 2);
+
+            const string totpSecret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+            DateTimeOffset createdAt = DateTimeOffset.FromUnixTimeMilliseconds(1000);
+            Guid loginId;
+            Guid otpId;
+            using (sqlite3 database = VaultFile.Open(path, password))
+            {
+                var logins = new VaultLoginStore(database);
+                loginId = logins.Add("First login", null, "first@example.com", "first password", null,
+                    totpSecret: totpSecret);
+                otpId = Assert.Single(new VaultTotpStore(database).List()).Id;
+                Assert.Equal(raw.SQLITE_OK, raw.sqlite3_exec(database, """
+                    UPDATE items SET created_at = 1000, updated_at = 1000 WHERE type = 'login';
+                    CREATE TEMP TRIGGER reject_login_update BEFORE UPDATE ON logins
+                    WHEN NEW.username = 'reject'
+                    BEGIN SELECT RAISE(ABORT, 'test login update failure'); END;
+                    """));
+
+                VaultLoginEntry before = Assert.IsType<VaultLoginEntry>(logins.Find(loginId));
+                logins.Update(loginId, before);
+                Assert.Equal(createdAt, ReadLoginUpdateTime(database));
+
+                Assert.Throws<InvalidOperationException>(() => logins.Update(loginId,
+                    new VaultLoginEntry("Failed edit", null, null, "failed password", null, "reject")));
+                Assert.Equal("First login", Assert.Single(logins.List()).Title);
+                Assert.Equal(createdAt, ReadLoginUpdateTime(database));
+
+                logins.Update(loginId, new VaultLoginEntry(" Updated login ", "https://example.com", null,
+                    "updated password", "Updated note", "updated-user"));
+            }
+
+            using sqlite3 reopened = VaultFile.Open(path, password);
+            var reopenedLogins = new VaultLoginStore(reopened);
+            VaultLoginSummary summary = Assert.Single(reopenedLogins.List());
+            Assert.Equal(loginId, summary.Id);
+            Assert.Equal(createdAt, summary.CreatedAt);
+            Assert.True(ReadLoginUpdateTime(reopened) > createdAt);
+
+            VaultLoginEntry edited = Assert.IsType<VaultLoginEntry>(reopenedLogins.Find(loginId));
+            Assert.Equal("Updated login", edited.Title);
+            Assert.Equal("https://example.com", edited.Url);
+            Assert.Equal("updated-user", edited.Username);
+            Assert.Null(edited.Email);
+            Assert.Equal("updated password", edited.Password);
+            Assert.Equal("Updated note", edited.Notes);
+            Assert.Equal<Guid?>(otpId, edited.OtpItemId);
+
+            var reopenedOtps = new VaultTotpStore(reopened);
+            Assert.Equal(otpId, Assert.Single(reopenedOtps.List()).Id);
+            VaultTotpEntry otp = Assert.IsType<VaultTotpEntry>(reopenedOtps.Find(otpId));
+            Assert.Equal("First login", otp.Title);
+            Assert.Equal(totpSecret, otp.Secret);
+        }
+        catch (DllNotFoundException)
+        {
+            Assert.Skip("The native SQLCipher and ShellKrypt VFS libraries are required.");
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    private static DateTimeOffset ReadLoginUpdateTime(sqlite3 database)
+    {
+        int result = raw.sqlite3_prepare_v2(database,
+            "SELECT updated_at FROM items WHERE type = 'login';", out sqlite3_stmt statement);
+        using (statement)
+        {
+            Assert.Equal(raw.SQLITE_OK, result);
+            Assert.Equal(raw.SQLITE_ROW, raw.sqlite3_step(statement));
+            return DateTimeOffset.FromUnixTimeMilliseconds(raw.sqlite3_column_int64(statement, 0));
+        }
+    }
+
+    [Fact]
     public void LoginSavesSeparateTotpInTheSameTransaction()
     {
         DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
