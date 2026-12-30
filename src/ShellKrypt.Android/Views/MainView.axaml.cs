@@ -153,7 +153,7 @@ public partial class MainView : UserControl
         Task closing = VaultPageHost.Content switch
         {
             UnlockedVaultView unlockedVaultView => unlockedVaultView.CloseAsync(),
-            UnlockVaultView unlockVaultView => unlockVaultView.OpeningTask,
+            UnlockVaultView unlockVaultView => unlockVaultView.PendingOperation,
             _ => Task.CompletedTask
         };
 

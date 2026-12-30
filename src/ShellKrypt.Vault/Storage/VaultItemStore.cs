@@ -69,6 +69,24 @@ internal sealed class VaultItemStore(sqlite3 database)
         return id;
     }
 
+    internal void UpdateTitleAndTimestamp(byte[] idBytes, string type, string title)
+    {
+        int result = raw.sqlite3_prepare_v2(database, """
+            UPDATE items SET title = ?2, updated_at = ?3 WHERE id = ?1 AND type = ?4;
+            """, out sqlite3_stmt statement);
+
+        using (statement)
+        {
+            CheckResult(result, "prepare the item update");
+            CheckResult(raw.sqlite3_bind_blob(statement, 1, idBytes), "bind the item ID");
+            BindText(statement, 2, title);
+            long updatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            CheckResult(raw.sqlite3_bind_int64(statement, 3, updatedAt), "bind the item update time");
+            BindText(statement, 4, type);
+            CheckResult(raw.sqlite3_step(statement), "update the item", raw.SQLITE_DONE);
+        }
+    }
+
     internal static bool HasTable(sqlite3 database, string tableName)
     {
         int result = raw.sqlite3_prepare_v2(database, """

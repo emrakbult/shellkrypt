@@ -14,6 +14,7 @@ public partial class UnlockedVaultView : UserControl
     private bool _isBusy;
     private TaskCompletionSource? _databaseClosed;
     private VaultLoginSummary? _openLogin;
+    private VaultCardSummary? _openCard;
     private bool _hasLinkedLoginOtp;
 
     internal event EventHandler? LockRequested;
@@ -108,7 +109,11 @@ public partial class UnlockedVaultView : UserControl
             return;
         }
 
-        await RunStorageActionAsync(database => new VaultCardStore(database).Find(card.Id), entry =>
+        await OpenCardAsync(card);
+    }
+
+    private Task OpenCardAsync(VaultCardSummary card)
+        => RunStorageActionAsync(database => new VaultCardStore(database).Find(card.Id), entry =>
         {
             if (entry is null)
             {
@@ -116,9 +121,22 @@ public partial class UnlockedVaultView : UserControl
                 return;
             }
 
-            SetCardFields(entry);
+            SetCardFields(entry, card);
             ShowRecordDetails(CardForm, card.Id, card.CreatedAt);
         }, "The card could not be loaded.");
+
+    private void OnEditCardClicked(object? sender, RoutedEventArgs e)
+    {
+        SetCardEditable(true);
+        ErrorText.IsVisible = false;
+    }
+
+    private async void OnCancelCardEditClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_openCard is { } card)
+        {
+            await OpenCardAsync(card);
+        }
     }
 
     private void OnBackClicked(object? sender, RoutedEventArgs e)
@@ -218,7 +236,12 @@ public partial class UnlockedVaultView : UserControl
             Notes = OptionalText(CardNotesInput.Text)
         };
 
-        await SaveRecordAsync(database => new VaultCardStore(database).Add(card), "The card could not be saved.");
+        Guid? cardId = _openCard?.Id;
+        await SaveRecordAsync(database =>
+        {
+            var store = new VaultCardStore(database);
+            return cardId is { } id ? store.Update(id, card) : store.Add(card);
+        }, "The card could not be saved.");
     }
 
     private async Task SaveRecordAsync(Func<sqlite3, Guid> save, string errorMessage)
@@ -333,19 +356,35 @@ public partial class UnlockedVaultView : UserControl
         SaveButton.IsVisible = editable;
     }
 
-    private void SetCardFields(VaultCardEntry? entry)
+    private void SetCardFields(VaultCardEntry? entry, VaultCardSummary? card = null)
     {
-        bool isReadOnly = entry is not null;
-        SetInput(CardTitleInput, entry?.Title, isReadOnly);
-        SetInput(CardholderNameInput, entry?.CardholderName, isReadOnly);
-        SetInput(CardNumberInput, entry?.CardNumber, isReadOnly);
-        SetInput(ExpiryMonthInput, entry?.ExpiryMonth?.ToString(CultureInfo.InvariantCulture), isReadOnly);
-        SetInput(ExpiryYearInput, entry?.ExpiryYear?.ToString(CultureInfo.InvariantCulture), isReadOnly);
-        SetInput(ValidationCodeInput, entry?.ValidationCode, isReadOnly);
-        SetInput(PinInput, entry?.Pin, isReadOnly);
-        SetInput(CardNotesInput, entry?.Notes, isReadOnly);
+        _openCard = card;
+        CardTitleInput.Text = entry?.Title;
+        CardholderNameInput.Text = entry?.CardholderName;
+        CardNumberInput.Text = entry?.CardNumber;
+        ExpiryMonthInput.Text = entry?.ExpiryMonth?.ToString(CultureInfo.InvariantCulture);
+        ExpiryYearInput.Text = entry?.ExpiryYear?.ToString(CultureInfo.InvariantCulture);
+        ValidationCodeInput.Text = entry?.ValidationCode;
+        PinInput.Text = entry?.Pin;
+        CardNotesInput.Text = entry?.Notes;
+        SetCardEditable(entry is null);
+    }
+
+    private void SetCardEditable(bool editable)
+    {
+        CardTitleInput.IsReadOnly = !editable;
+        CardholderNameInput.IsReadOnly = !editable;
+        CardNumberInput.IsReadOnly = !editable;
+        ExpiryMonthInput.IsReadOnly = !editable;
+        ExpiryYearInput.IsReadOnly = !editable;
+        ValidationCodeInput.IsReadOnly = !editable;
+        PinInput.IsReadOnly = !editable;
+        CardNotesInput.IsReadOnly = !editable;
         UpdateCardNumberWarning();
-        SaveCardButton.IsVisible = !isReadOnly;
+        EditCardButton.IsVisible = !editable;
+        CancelCardEditButton.IsVisible = editable && _openCard is not null;
+        SaveCardButton.Content = _openCard is null ? "Save Card" : "Save Changes";
+        SaveCardButton.IsVisible = editable;
     }
 
     private void UpdateCardNumberWarning()
@@ -396,12 +435,6 @@ public partial class UnlockedVaultView : UserControl
         OtpPage.IsVisible = false;
         ListPage.IsVisible = true;
         ContentArea.Offset = default;
-    }
-
-    private static void SetInput(TextBox input, string? value, bool isReadOnly)
-    {
-        input.Text = value;
-        input.IsReadOnly = isReadOnly;
     }
 
     private void ShowError(string message)

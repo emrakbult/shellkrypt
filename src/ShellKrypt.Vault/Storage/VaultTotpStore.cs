@@ -30,6 +30,41 @@ public sealed class VaultTotpStore(sqlite3 database)
     public Guid Add(VaultTotpEntry entry)
         => new VaultItemStore(database).Write(() => Insert(entry));
 
+    public Guid Update(Guid id, VaultTotpEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        ArgumentException.ThrowIfNullOrWhiteSpace(entry.Title);
+        Totp.Validate(entry.Secret, entry.Algorithm, entry.Digits, entry.PeriodSeconds);
+        string title = entry.Title.Trim();
+
+        var items = new VaultItemStore(database);
+        return items.Write(() =>
+        {
+            VaultTotpEntry current = Find(id) ?? throw new InvalidOperationException("The OTP no longer exists.");
+            bool fieldsChanged = current.AccountName != entry.AccountName || current.Secret != entry.Secret
+                || current.Algorithm != entry.Algorithm || current.Digits != entry.Digits
+                || current.PeriodSeconds != entry.PeriodSeconds || current.Notes != entry.Notes;
+            if (!fieldsChanged && current.Title == title)
+            {
+                return id;
+            }
+
+            byte[] idBytes = UuidCodec.ToBytes(id);
+            items.UpdateTitleAndTimestamp(idBytes, "otp", title);
+
+            if (fieldsChanged)
+            {
+                WriteTotpFields("""
+                    UPDATE otps SET account_name = ?2, secret = ?3, algorithm = ?4,
+                                    digits = ?5, period = ?6, notes = ?7
+                    WHERE item_id = ?1 AND otp_type = 'totp';
+                    """, idBytes, entry);
+            }
+
+            return id;
+        });
+    }
+
     internal void EnsureTable()
         => CheckResult(raw.sqlite3_exec(database, CreateOtpsTable), "initialize the OTP table");
 
@@ -37,20 +72,20 @@ public sealed class VaultTotpStore(sqlite3 database)
     {
         ArgumentNullException.ThrowIfNull(entry);
         Totp.Validate(entry.Secret, entry.Algorithm, entry.Digits, entry.PeriodSeconds);
-        return new VaultItemStore(database).Insert("otp", entry.Title, CreateOtpsTable,
-            idBytes => InsertTotp(idBytes, entry));
+        return new VaultItemStore(database).Insert("otp", entry.Title, CreateOtpsTable, idBytes =>
+            WriteTotpFields("""
+                INSERT INTO otps (item_id, account_name, secret, otp_type, algorithm, digits, period, notes)
+                VALUES (?1, ?2, ?3, 'totp', ?4, ?5, ?6, ?7);
+                """, idBytes, entry));
     }
 
-    private void InsertTotp(byte[] idBytes, VaultTotpEntry entry)
+    private void WriteTotpFields(string sql, byte[] idBytes, VaultTotpEntry entry)
     {
-        int result = raw.sqlite3_prepare_v2(database, """
-            INSERT INTO otps (item_id, account_name, secret, otp_type, algorithm, digits, period, notes)
-            VALUES (?1, ?2, ?3, 'totp', ?4, ?5, ?6, ?7);
-            """, out sqlite3_stmt statement);
+        int result = raw.sqlite3_prepare_v2(database, sql, out sqlite3_stmt statement);
 
         using (statement)
         {
-            CheckResult(result, "prepare the TOTP insert");
+            CheckResult(result, "prepare the TOTP write");
             CheckResult(raw.sqlite3_bind_blob(statement, 1, idBytes), "bind the TOTP ID");
             BindText(statement, 2, entry.AccountName);
             BindText(statement, 3, entry.Secret);
@@ -58,7 +93,7 @@ public sealed class VaultTotpStore(sqlite3 database)
             CheckResult(raw.sqlite3_bind_int(statement, 5, entry.Digits), "bind the TOTP digits");
             CheckResult(raw.sqlite3_bind_int(statement, 6, entry.PeriodSeconds), "bind the TOTP period");
             BindText(statement, 7, entry.Notes);
-            CheckResult(raw.sqlite3_step(statement), "insert the TOTP", raw.SQLITE_DONE);
+            CheckResult(raw.sqlite3_step(statement), "write the TOTP", raw.SQLITE_DONE);
         }
     }
 

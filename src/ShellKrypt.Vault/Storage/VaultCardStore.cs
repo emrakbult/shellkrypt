@@ -22,6 +22,50 @@ public sealed class VaultCardStore(sqlite3 database)
 
     public Guid Add(VaultCardEntry card)
     {
+        ValidateCard(card);
+        return new VaultItemStore(database).Add("card", card.Title, CreateCardsTable, idBytes =>
+            WriteCardFields("""
+                INSERT INTO cards (item_id, cardholder_name, card_number, expiry_month, expiry_year,
+                                   validation_code, pin, notes)
+                VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8);
+                """, idBytes, card));
+    }
+
+    public Guid Update(Guid id, VaultCardEntry card)
+    {
+        ValidateCard(card);
+        ArgumentException.ThrowIfNullOrWhiteSpace(card.Title);
+        string title = card.Title.Trim();
+
+        var items = new VaultItemStore(database);
+        return items.Write(() =>
+        {
+            VaultCardEntry current = Find(id) ?? throw new InvalidOperationException("The card no longer exists.");
+            bool fieldsChanged = current.CardholderName != card.CardholderName || current.CardNumber != card.CardNumber
+                || current.ExpiryMonth != card.ExpiryMonth || current.ExpiryYear != card.ExpiryYear
+                || current.ValidationCode != card.ValidationCode || current.Pin != card.Pin || current.Notes != card.Notes;
+            if (!fieldsChanged && current.Title == title)
+            {
+                return id;
+            }
+
+            byte[] idBytes = UuidCodec.ToBytes(id);
+            items.UpdateTitleAndTimestamp(idBytes, "card", title);
+
+            if (fieldsChanged)
+            {
+                WriteCardFields("""
+                    UPDATE cards SET cardholder_name = ?2, card_number = ?3, expiry_month = ?4, expiry_year = ?5,
+                                     validation_code = ?6, pin = ?7, notes = ?8 WHERE item_id = ?1;
+                    """, idBytes, card);
+            }
+
+            return id;
+        });
+    }
+
+    private static void ValidateCard(VaultCardEntry card)
+    {
         ArgumentNullException.ThrowIfNull(card);
         if (card.ExpiryMonth is < 1 or > 12)
         {
@@ -44,22 +88,15 @@ public sealed class VaultCardStore(sqlite3 database)
         {
             throw new FormatException("Enter a PIN of 4 to 12 digits, or leave it blank.");
         }
-
-        return new VaultItemStore(database).Add("card", card.Title, CreateCardsTable,
-            idBytes => InsertCard(idBytes, card));
     }
 
-    private void InsertCard(byte[] idBytes, VaultCardEntry card)
+    private void WriteCardFields(string sql, byte[] idBytes, VaultCardEntry card)
     {
-        int result = raw.sqlite3_prepare_v2(database, """
-            INSERT INTO cards (item_id, cardholder_name, card_number, expiry_month, expiry_year,
-                               validation_code, pin, notes)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8);
-            """, out sqlite3_stmt statement);
+        int result = raw.sqlite3_prepare_v2(database, sql, out sqlite3_stmt statement);
 
         using (statement)
         {
-            CheckResult(result, "prepare the card insert");
+            CheckResult(result, "prepare the card write");
             CheckResult(raw.sqlite3_bind_blob(statement, 1, idBytes), "bind the card ID");
             BindText(statement, 2, card.CardholderName);
             BindText(statement, 3, card.CardNumber);
@@ -68,7 +105,7 @@ public sealed class VaultCardStore(sqlite3 database)
             BindText(statement, 6, card.ValidationCode);
             BindText(statement, 7, card.Pin);
             BindText(statement, 8, card.Notes);
-            CheckResult(raw.sqlite3_step(statement), "insert the card", raw.SQLITE_DONE);
+            CheckResult(raw.sqlite3_step(statement), "write the card", raw.SQLITE_DONE);
         }
     }
 

@@ -57,7 +57,8 @@ public sealed class VaultLoginStore(sqlite3 database)
         string title = entry.Title.Trim();
         string? url = NormalizeWebsite(entry.Url);
 
-        return new VaultItemStore(database).Write(() =>
+        var items = new VaultItemStore(database);
+        return items.Write(() =>
         {
             VaultLoginEntry current = Find(id) ?? throw new InvalidOperationException("The login no longer exists.");
             Guid? otpItemId = current.OtpItemId;
@@ -80,19 +81,7 @@ public sealed class VaultLoginStore(sqlite3 database)
             }
 
             byte[] idBytes = UuidCodec.ToBytes(id);
-            int result = raw.sqlite3_prepare_v2(database, """
-                UPDATE items SET title = ?2, updated_at = ?3 WHERE id = ?1 AND type = 'login';
-                """, out sqlite3_stmt statement);
-
-            using (statement)
-            {
-                CheckResult(result, "prepare the login item update");
-                CheckResult(raw.sqlite3_bind_blob(statement, 1, idBytes), "bind the login ID");
-                BindText(statement, 2, title);
-                long updatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                CheckResult(raw.sqlite3_bind_int64(statement, 3, updatedAt), "bind the login update time");
-                CheckResult(raw.sqlite3_step(statement), "update the login item", raw.SQLITE_DONE);
-            }
+            items.UpdateTitleAndTimestamp(idBytes, "login", title);
 
             if (fieldsChanged)
             {

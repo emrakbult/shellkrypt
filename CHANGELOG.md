@@ -1,5 +1,14 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.31] - 30/12/2026
+
+### Add master password changes for Android vaults
+
+- Add a Change Master Password form to the Android unlock screen with current password verification and new password confirmation.
+- Rewrap the existing Vault Key with a fresh Argon2id salt while preserving the vault ID, KDF settings, and encrypted database.
+- Verify the staged vault with the new password before replacing the original file.
+- Add regression coverage for incorrect passwords, failed vault verification, and preservation of encrypted records.
+
 ## [ShellKrypt 0.0.30] - 30/12/2026
 
 ### Centralize vault creation defaults and record validation

@@ -1,5 +1,7 @@
+using System.Security.Cryptography;
 using ShellKrypt.Vault.Cryptography;
 using ShellKrypt.Vault.Format;
+using ShellKrypt.Vault.Identity;
 using ShellKrypt.Vault.Storage;
 using SQLitePCL;
 using Xunit;
@@ -59,6 +61,11 @@ public sealed class VaultFileTests
                     using sqlite3 unexpected = VaultFile.Open(path, password);
                 });
 
+                byte[] original = File.ReadAllBytes(path);
+                Assert.Throws<InvalidDataException>(() =>
+                    VaultFile.ChangePassword(path, password, "New test password"u8.ToArray()));
+                Assert.Equal(original, File.ReadAllBytes(path));
+                Assert.Equal(path, Assert.Single(Directory.EnumerateFileSystemEntries(directory.FullName)));
                 return;
             }
 
@@ -103,6 +110,69 @@ public sealed class VaultFileTests
 
             Assert.Equal(path, Assert.Single(
                 Directory.EnumerateFileSystemEntries(directory.FullName)));
+        }
+        catch (DllNotFoundException)
+        {
+            Assert.Skip("The native SQLCipher and ShellKrypt VFS libraries are required.");
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ChangePasswordRewrapsKeyAndPreservesEncryptedRecords()
+    {
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+
+        try
+        {
+            string path = Path.Combine(directory.FullName, "test.skvault");
+            byte[] oldPassword = "Original test password"u8.ToArray();
+            byte[] newPassword = "New test password"u8.ToArray();
+            Guid vaultId = VaultFile.Create(path, "Test vault", oldPassword,
+                memoryCostKiB: 1024, iterations: 3, parallelism: 2, description: "Test description");
+
+            Guid loginId;
+            using (sqlite3 database = VaultFile.Open(path, oldPassword))
+            {
+                loginId = new VaultLoginStore(database).Add("Example", null, null, "Saved password", null);
+            }
+
+            byte[] original = File.ReadAllBytes(path);
+            VaultPublicMetadata originalMetadata = VaultHeaderFormat.ReadPublicMetadataFromFile(path);
+            Assert.ThrowsAny<CryptographicException>(() => VaultFile.ChangePassword(path, newPassword, oldPassword));
+            Assert.Equal(original, File.ReadAllBytes(path));
+
+            VaultFile.ChangePassword(path, oldPassword, newPassword);
+
+            byte[] changed = File.ReadAllBytes(path);
+            Assert.True(original.AsSpan(VaultHeaderFormat.HeaderSize)
+                .SequenceEqual(changed.AsSpan(VaultHeaderFormat.HeaderSize)));
+
+            VaultPublicMetadata metadata = VaultHeaderFormat.ReadPublicMetadataFromFile(path);
+            Assert.Equal(vaultId, metadata.VaultId);
+            Assert.Equal(originalMetadata.Name, metadata.Name);
+            Assert.Equal(originalMetadata.Description, metadata.Description);
+            Assert.Equal(originalMetadata.SchemaVersion, metadata.SchemaVersion);
+            Assert.Equal(originalMetadata.KdfParameters.MemoryCostKiB, metadata.KdfParameters.MemoryCostKiB);
+            Assert.Equal(originalMetadata.KdfParameters.Iterations, metadata.KdfParameters.Iterations);
+            Assert.Equal(originalMetadata.KdfParameters.Parallelism, metadata.KdfParameters.Parallelism);
+            Assert.False(originalMetadata.KdfParameters.Salt.AsSpan().SequenceEqual(metadata.KdfParameters.Salt));
+
+            Assert.ThrowsAny<CryptographicException>(() =>
+            {
+                using sqlite3 unexpected = VaultFile.Open(path, oldPassword);
+            });
+
+            using (sqlite3 reopened = VaultFile.Open(path, newPassword))
+            {
+                VaultLoginEntry login = Assert.IsType<VaultLoginEntry>(new VaultLoginStore(reopened).Find(loginId));
+                Assert.Equal("Saved password", login.Password);
+            }
+
+            Assert.Equal(path, Assert.Single(Directory.EnumerateFileSystemEntries(directory.FullName)));
         }
         catch (DllNotFoundException)
         {
@@ -199,12 +269,12 @@ public sealed class VaultFileTests
 
                 VaultLoginEntry before = Assert.IsType<VaultLoginEntry>(logins.Find(loginId));
                 logins.Update(loginId, before);
-                Assert.Equal(createdAt, ReadLoginUpdateTime(database));
+                Assert.Equal(createdAt, ReadItemUpdateTime(database, loginId));
 
                 Assert.Throws<InvalidOperationException>(() => logins.Update(loginId,
                     new VaultLoginEntry("Failed edit", null, null, "failed password", null, "reject")));
                 Assert.Equal("First login", Assert.Single(logins.List()).Title);
-                Assert.Equal(createdAt, ReadLoginUpdateTime(database));
+                Assert.Equal(createdAt, ReadItemUpdateTime(database, loginId));
 
                 logins.Update(loginId, new VaultLoginEntry(" Updated login ", "example.com", null,
                     "updated password", "Updated note", "updated-user"));
@@ -215,7 +285,7 @@ public sealed class VaultFileTests
             VaultLoginSummary summary = Assert.Single(reopenedLogins.List());
             Assert.Equal(loginId, summary.Id);
             Assert.Equal(createdAt, summary.CreatedAt);
-            Assert.True(ReadLoginUpdateTime(reopened) > createdAt);
+            Assert.True(ReadItemUpdateTime(reopened, loginId) > createdAt);
 
             VaultLoginEntry edited = Assert.IsType<VaultLoginEntry>(reopenedLogins.Find(loginId));
             Assert.Equal("Updated login", edited.Title);
@@ -242,13 +312,14 @@ public sealed class VaultFileTests
         }
     }
 
-    private static DateTimeOffset ReadLoginUpdateTime(sqlite3 database)
+    private static DateTimeOffset ReadItemUpdateTime(sqlite3 database, Guid id)
     {
         int result = raw.sqlite3_prepare_v2(database,
-            "SELECT updated_at FROM items WHERE type = 'login';", out sqlite3_stmt statement);
+            "SELECT updated_at FROM items WHERE id = ?1;", out sqlite3_stmt statement);
         using (statement)
         {
             Assert.Equal(raw.SQLITE_OK, result);
+            Assert.Equal(raw.SQLITE_OK, raw.sqlite3_bind_blob(statement, 1, UuidCodec.ToBytes(id)));
             Assert.Equal(raw.SQLITE_ROW, raw.sqlite3_step(statement));
             return DateTimeOffset.FromUnixTimeMilliseconds(raw.sqlite3_column_int64(statement, 0));
         }
@@ -422,6 +493,78 @@ public sealed class VaultFileTests
     }
 
     [Fact]
+    public void CardUpdatePreservesIdentityAndPersistsChangesAfterReopening()
+    {
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+
+        try
+        {
+            string path = Path.Combine(directory.FullName, "test.skvault");
+            byte[] password = "ShellKrypt test password"u8.ToArray();
+            VaultFile.Create(path, "Test vault", password, memoryCostKiB: 1024, iterations: 3, parallelism: 2);
+
+            DateTimeOffset createdAt = DateTimeOffset.FromUnixTimeMilliseconds(1000);
+            Guid cardId;
+            using (sqlite3 database = VaultFile.Open(path, password))
+            {
+                var cards = new VaultCardStore(database);
+                cardId = cards.Add(new VaultCardEntry("First card") { ExpiryYear = 2030, Pin = "0123" });
+                Assert.Equal(raw.SQLITE_OK, raw.sqlite3_exec(database, """
+                    UPDATE items SET created_at = 1000, updated_at = 1000 WHERE type = 'card';
+                    CREATE TEMP TRIGGER reject_card_update BEFORE UPDATE ON cards
+                    WHEN NEW.notes = 'reject'
+                    BEGIN SELECT RAISE(ABORT, 'test card update failure'); END;
+                    """));
+
+                cards.Update(cardId, Assert.IsType<VaultCardEntry>(cards.Find(cardId)));
+                Assert.Equal(createdAt, ReadItemUpdateTime(database, cardId));
+
+                Assert.Throws<FormatException>(() => cards.Update(cardId,
+                    new VaultCardEntry("Invalid expiry year") { ExpiryYear = 0 }));
+                Assert.Throws<InvalidOperationException>(() => cards.Update(cardId,
+                    new VaultCardEntry("Failed edit") { Notes = "reject" }));
+                Assert.Equal("First card", Assert.Single(cards.List()).Title);
+                Assert.Equal(createdAt, ReadItemUpdateTime(database, cardId));
+
+                Assert.Equal(cardId, cards.Update(cardId, new VaultCardEntry(" Updated card ")
+                {
+                    CardholderName = "Updated holder",
+                    CardNumber = "0012 3456 7890 0123",
+                    ExpiryMonth = 9,
+                    ExpiryYear = 2032,
+                    ValidationCode = "007",
+                    Notes = "Updated notes"
+                }));
+            }
+
+            using sqlite3 reopened = VaultFile.Open(path, password);
+            var reopenedCards = new VaultCardStore(reopened);
+            VaultCardSummary summary = Assert.Single(reopenedCards.List());
+            Assert.Equal(cardId, summary.Id);
+            Assert.Equal(createdAt, summary.CreatedAt);
+            Assert.True(ReadItemUpdateTime(reopened, cardId) > createdAt);
+
+            VaultCardEntry edited = Assert.IsType<VaultCardEntry>(reopenedCards.Find(cardId));
+            Assert.Equal("Updated card", edited.Title);
+            Assert.Equal("Updated holder", edited.CardholderName);
+            Assert.Equal("0012 3456 7890 0123", edited.CardNumber);
+            Assert.Equal(9, edited.ExpiryMonth);
+            Assert.Equal(2032, edited.ExpiryYear);
+            Assert.Equal("007", edited.ValidationCode);
+            Assert.Null(edited.Pin);
+            Assert.Equal("Updated notes", edited.Notes);
+        }
+        catch (DllNotFoundException)
+        {
+            Assert.Skip("The native SQLCipher and ShellKrypt VFS libraries are required.");
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void TotpGeneratesCodeWithStoredSettingsAfterReopeningVault()
     {
         DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
@@ -465,6 +608,72 @@ public sealed class VaultFileTests
                 DateTimeOffset.FromUnixTimeSeconds(119), entry.Algorithm, entry.Digits, entry.PeriodSeconds);
             Assert.Equal("46119246", code);
             Assert.Equal(1, secondsRemaining);
+        }
+        catch (DllNotFoundException)
+        {
+            Assert.Skip("The native SQLCipher and ShellKrypt VFS libraries are required.");
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void TotpUpdatePreservesLoginLinkAndUsesUpdatedSettings()
+    {
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+
+        try
+        {
+            string path = Path.Combine(directory.FullName, "test.skvault");
+            byte[] password = "ShellKrypt test password"u8.ToArray();
+            VaultFile.Create(path, "Test vault", password, memoryCostKiB: 1024, iterations: 3, parallelism: 2);
+
+            DateTimeOffset createdAt = DateTimeOffset.FromUnixTimeMilliseconds(1000);
+            Guid loginId;
+            Guid otpId;
+            using (sqlite3 database = VaultFile.Open(path, password))
+            {
+                loginId = new VaultLoginStore(database).Add("Login", null, null, null, null,
+                    totpSecret: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
+                var store = new VaultTotpStore(database);
+                otpId = Assert.Single(store.List()).Id;
+                Assert.Equal(raw.SQLITE_OK, raw.sqlite3_exec(database,
+                    "UPDATE items SET created_at = 1000, updated_at = 1000 WHERE type = 'otp';"));
+
+                store.Update(otpId, Assert.IsType<VaultTotpEntry>(store.Find(otpId)));
+                Assert.Equal(createdAt, ReadItemUpdateTime(database, otpId));
+
+                Assert.Throws<FormatException>(() => store.Update(otpId, new VaultTotpEntry("Invalid edit", "!")));
+                Assert.Equal(createdAt, ReadItemUpdateTime(database, otpId));
+
+                Assert.Equal(otpId, store.Update(otpId, new VaultTotpEntry(" Updated OTP ",
+                    "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA")
+                {
+                    AccountName = "updated@example.com",
+                    Algorithm = "SHA256",
+                    Digits = 8,
+                    PeriodSeconds = 60,
+                    Notes = "Updated notes"
+                }));
+            }
+
+            using sqlite3 reopened = VaultFile.Open(path, password);
+            var reopenedOtps = new VaultTotpStore(reopened);
+            VaultTotpSummary summary = Assert.Single(reopenedOtps.List());
+            Assert.Equal(otpId, summary.Id);
+            Assert.Equal(createdAt, summary.CreatedAt);
+            Assert.True(ReadItemUpdateTime(reopened, otpId) > createdAt);
+            VaultLoginEntry login = Assert.IsType<VaultLoginEntry>(new VaultLoginStore(reopened).Find(loginId));
+            Assert.Equal<Guid?>(otpId, login.OtpItemId);
+
+            VaultTotpEntry edited = Assert.IsType<VaultTotpEntry>(reopenedOtps.Find(otpId));
+            Assert.Equal("Updated OTP", edited.Title);
+            Assert.Equal("updated@example.com", edited.AccountName);
+            Assert.Equal("Updated notes", edited.Notes);
+            Assert.Equal(("46119246", 1), Totp.Generate(edited.Secret,
+                DateTimeOffset.FromUnixTimeSeconds(119), edited.Algorithm, edited.Digits, edited.PeriodSeconds));
         }
         catch (DllNotFoundException)
         {

@@ -11,12 +11,13 @@ public partial class UnlockedVaultView
 {
     private readonly DispatcherTimer _totpTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private (TextBlock Code, TextBlock Remaining, string Secret, string Algorithm, int Digits, int PeriodSeconds)? _openTotp;
+    private VaultTotpSummary? _selectedOtp;
     private long? _lastTotpSecond;
 
     private void OnNewOtpClicked(object? sender, RoutedEventArgs e)
     {
-        OtpEditor.IsVisible = true;
-        OtpDetails.IsVisible = false;
+        ClearOtpPage();
+        SetOtpEditing(true);
         ShowForm(OtpPage);
     }
 
@@ -27,7 +28,11 @@ public partial class UnlockedVaultView
             return;
         }
 
-        await RunStorageActionAsync(database => new VaultTotpStore(database).Find(otp.Id), entry =>
+        await OpenOtpAsync(otp);
+    }
+
+    private Task OpenOtpAsync(VaultTotpSummary otp, bool editing = false)
+        => RunStorageActionAsync(database => new VaultTotpStore(database).Find(otp.Id), entry =>
         {
             if (entry is null)
             {
@@ -35,14 +40,37 @@ public partial class UnlockedVaultView
                 return;
             }
 
+            _selectedOtp = otp;
+            SetOtpEditing(editing);
+            SetOtpEditorFields(editing ? entry : null);
+            ShowRecordDetails(OtpPage, otp.Id, otp.CreatedAt);
+
+            if (editing)
+            {
+                StopTotpCode();
+                return;
+            }
+
             OtpTitle.Text = entry.Title;
             OtpAccount.Text = entry.AccountName;
             OtpNotes.Text = entry.Notes;
-            OtpEditor.IsVisible = false;
-            OtpDetails.IsVisible = true;
-            ShowRecordDetails(OtpPage, otp.Id, otp.CreatedAt);
             StartTotpCode(OtpCode, OtpTimeRemaining, entry.Secret, entry.Algorithm, entry.Digits, entry.PeriodSeconds);
         }, "The OTP could not be loaded.");
+
+    private async void OnEditOtpClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_selectedOtp is { } otp)
+        {
+            await OpenOtpAsync(otp, editing: true);
+        }
+    }
+
+    private async void OnCancelOtpEditClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_selectedOtp is { } otp)
+        {
+            await OpenOtpAsync(otp);
+        }
     }
 
     private async void OnSaveOtpClicked(object? sender, RoutedEventArgs e)
@@ -85,7 +113,12 @@ public partial class UnlockedVaultView
             Notes = OptionalText(OtpNotesInput.Text)
         };
 
-        await SaveRecordAsync(database => new VaultTotpStore(database).Add(entry), "The OTP could not be saved.");
+        Guid? otpId = _selectedOtp?.Id;
+        await SaveRecordAsync(database =>
+        {
+            var store = new VaultTotpStore(database);
+            return otpId is { } id ? store.Update(id, entry) : store.Add(entry);
+        }, "The OTP could not be saved.");
     }
 
     private void StartTotpCode(TextBlock code, TextBlock remaining, string secret, string algorithm = Totp.DefaultAlgorithm,
@@ -124,16 +157,36 @@ public partial class UnlockedVaultView
     private void ClearOtpPage()
     {
         StopTotpCode();
-        OtpTitleInput.Clear();
-        OtpAccountInput.Clear();
-        OtpSecretInput.Clear();
-        OtpNotesInput.Clear();
-        OtpAlgorithmInput.SelectedIndex = 0;
-        OtpDigitsInput.SelectedIndex = 0;
-        OtpPeriodInput.Text = Totp.DefaultPeriodSeconds.ToString(CultureInfo.InvariantCulture);
+        _selectedOtp = null;
+        SetOtpEditorFields(null);
+        SetOtpEditing(false);
         OtpTitle.Text = null;
         OtpAccount.Text = null;
         OtpNotes.Text = null;
+    }
+
+    private void SetOtpEditorFields(VaultTotpEntry? entry)
+    {
+        OtpTitleInput.Text = entry?.Title;
+        OtpAccountInput.Text = entry?.AccountName;
+        OtpSecretInput.Text = entry?.Secret;
+        OtpNotesInput.Text = entry?.Notes;
+        SelectOtpOption(OtpAlgorithmInput, entry?.Algorithm ?? Totp.DefaultAlgorithm);
+        SelectOtpOption(OtpDigitsInput, (entry?.Digits ?? Totp.DefaultDigits).ToString(CultureInfo.InvariantCulture));
+        OtpPeriodInput.Text = (entry?.PeriodSeconds ?? Totp.DefaultPeriodSeconds).ToString(CultureInfo.InvariantCulture);
+    }
+
+    private static void SelectOtpOption(ComboBox input, string value)
+        => input.SelectedItem = input.Items.OfType<ComboBoxItem>()
+            .FirstOrDefault(item => item.Content is string option && option == value);
+
+    private void SetOtpEditing(bool editing)
+    {
+        EditOtpButton.IsVisible = !editing && _selectedOtp is not null;
+        CancelOtpEditButton.IsVisible = editing && _selectedOtp is not null;
+        SaveOtpButton.Content = _selectedOtp is null ? "Save OTP" : "Save Changes";
+        OtpEditor.IsVisible = editing;
+        OtpDetails.IsVisible = !editing && _selectedOtp is not null;
     }
 
     private void StopTotpCode()

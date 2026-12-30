@@ -6,7 +6,8 @@
              Unloaded="OnUnlockViewUnloaded">
   <Grid x:Name="FormPage" Margin="24,20,24,16" RowDefinitions="Auto,*">
     <Grid ColumnDefinitions="*,Auto">
-      <TextBlock Text="Unlock Vault" FontSize="28" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <TextBlock x:Name="PageTitle" Text="Unlock Vault" FontSize="28" FontWeight="SemiBold"
+                 VerticalAlignment="Center" TextWrapping="Wrap" />
       <Button Grid.Column="1" Content="Back" Click="OnBackClicked" />
     </Grid>
 
@@ -24,6 +25,19 @@
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Center"
                 Click="OnUnlockClicked" />
+        <Button x:Name="ChangePasswordButton" Content="Change Master Password"
+                Click="OnShowPasswordChangeClicked" />
+        <StackPanel x:Name="ChangePasswordFields" Spacing="14" IsVisible="False">
+          <TextBox x:Name="NewPasswordInput" PlaceholderText="New master password"
+                   AutomationProperties.Name="New master password" PasswordChar="⦁" IsUndoEnabled="False" />
+          <TextBox x:Name="ConfirmPasswordInput" PlaceholderText="Confirm new master password"
+                   AutomationProperties.Name="Confirm new master password" PasswordChar="⦁" IsUndoEnabled="False" />
+          <Button x:Name="SavePasswordButton" Classes="accent" Content="Change Password"
+                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                  Click="OnChangePasswordClicked" />
+        </StackPanel>
+        <TextBlock x:Name="PasswordChangedText" Text="Master password changed." IsVisible="False"
+                   TextWrapping="Wrap" />
         <TextBlock x:Name="ErrorText" TextWrapping="Wrap" IsVisible="False" />
       </StackPanel>
     </ScrollViewer>
