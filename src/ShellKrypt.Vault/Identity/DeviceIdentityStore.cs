@@ -1,7 +1,6 @@
 using System.Text.Json;
-using ShellKrypt.Vault.Identity;
 
-namespace ShellKrypt.Desktop.Storage;
+namespace ShellKrypt.Vault.Identity;
 
 public sealed class DeviceIdentityStore
 {
@@ -22,7 +21,7 @@ public sealed class DeviceIdentityStore
         using FileStream stream = File.OpenRead(_filePath);
 
         DeviceIdentityEntry identity =
-            JsonSerializer.Deserialize<DeviceIdentityEntry>(stream)
+            JsonSerializer.Deserialize(stream, DeviceIdentityJsonContext.Default.DeviceIdentityEntry)
             ?? throw new InvalidDataException(
                 "The device identity file must contain an object."
             );
@@ -62,7 +61,7 @@ public sealed class DeviceIdentityStore
         {
             using (stream)
             {
-                JsonSerializer.Serialize(stream, identity);
+                JsonSerializer.Serialize(stream, identity, DeviceIdentityJsonContext.Default.DeviceIdentityEntry);
                 stream.Flush(flushToDisk: true);
             }
 
@@ -86,7 +85,14 @@ public sealed class DeviceIdentityStore
         }
         catch (FileNotFoundException)
         {
-            return Create();
+            try
+            {
+                return Create();
+            }
+            catch (IOException) when (File.Exists(_filePath))
+            {
+                return Load();
+            }
         }
     }
 }

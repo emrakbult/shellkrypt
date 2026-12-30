@@ -10,6 +10,8 @@ namespace ShellKrypt.Tests.Vault.Storage;
 
 public sealed class VaultFileTests
 {
+    private static readonly Guid LocalDeviceId = Guid.Parse("00112233-4455-4677-8899-aabbccddeeff");
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -137,7 +139,7 @@ public sealed class VaultFileTests
             Guid loginId;
             using (sqlite3 database = VaultFile.Open(path, oldPassword))
             {
-                loginId = new VaultLoginStore(database).Add("Example", null, null, "Saved password", null);
+                loginId = new VaultLoginStore(database).Add(LocalDeviceId, "Example", null, null, "Saved password", null);
             }
 
             byte[] original = File.ReadAllBytes(path);
@@ -205,7 +207,7 @@ public sealed class VaultFileTests
                 var logins = new VaultLoginStore(database);
                 Assert.Empty(logins.List());
 
-                loginId = logins.Add("Example's login", website, "user@example.com",
+                loginId = logins.Add(LocalDeviceId, "Example's login", website, "user@example.com",
                     " ö' password ", notes: null, username: "example-user");
             }
 
@@ -257,7 +259,7 @@ public sealed class VaultFileTests
             using (sqlite3 database = VaultFile.Open(path, password))
             {
                 var logins = new VaultLoginStore(database);
-                loginId = logins.Add("First login", null, "first@example.com", "first password", null,
+                loginId = logins.Add(LocalDeviceId, "First login", null, "first@example.com", "first password", null,
                     totpSecret: totpSecret);
                 otpId = Assert.Single(new VaultTotpStore(database).List()).Id;
                 Assert.Equal(raw.SQLITE_OK, raw.sqlite3_exec(database, """
@@ -268,15 +270,17 @@ public sealed class VaultFileTests
                     """));
 
                 VaultLoginEntry before = Assert.IsType<VaultLoginEntry>(logins.Find(loginId));
-                logins.Update(loginId, before);
+                logins.Update(LocalDeviceId, loginId, before);
                 Assert.Equal(createdAt, ReadItemUpdateTime(database, loginId));
+                Assert.Equal(1L, ReadItemCounter(database, loginId, LocalDeviceId));
 
-                Assert.Throws<InvalidOperationException>(() => logins.Update(loginId,
+                Assert.Throws<InvalidOperationException>(() => logins.Update(LocalDeviceId, loginId,
                     new VaultLoginEntry("Failed edit", null, null, "failed password", null, "reject")));
                 Assert.Equal("First login", Assert.Single(logins.List()).Title);
                 Assert.Equal(createdAt, ReadItemUpdateTime(database, loginId));
+                Assert.Equal(1L, ReadItemCounter(database, loginId, LocalDeviceId));
 
-                logins.Update(loginId, new VaultLoginEntry(" Updated login ", "example.com", null,
+                logins.Update(LocalDeviceId, loginId, new VaultLoginEntry(" Updated login ", "example.com", null,
                     "updated password", "Updated note", "updated-user"));
             }
 
@@ -286,6 +290,8 @@ public sealed class VaultFileTests
             Assert.Equal(loginId, summary.Id);
             Assert.Equal(createdAt, summary.CreatedAt);
             Assert.True(ReadItemUpdateTime(reopened, loginId) > createdAt);
+            Assert.Equal(2L, ReadItemCounter(reopened, loginId, LocalDeviceId));
+            Assert.Equal(1L, ReadItemCounter(reopened, otpId, LocalDeviceId));
 
             VaultLoginEntry edited = Assert.IsType<VaultLoginEntry>(reopenedLogins.Find(loginId));
             Assert.Equal("Updated login", edited.Title);
@@ -325,6 +331,27 @@ public sealed class VaultFileTests
         }
     }
 
+    private static long ReadItemCounter(sqlite3 database, Guid itemId, Guid deviceId)
+    {
+        int result = raw.sqlite3_prepare_v2(database, """
+            SELECT counter FROM item_versions WHERE item_id = ?1 AND device_id = ?2;
+            """, out sqlite3_stmt statement);
+        using (statement)
+        {
+            Assert.Equal(raw.SQLITE_OK, result);
+            Assert.Equal(raw.SQLITE_OK, raw.sqlite3_bind_blob(statement, 1, UuidCodec.ToBytes(itemId)));
+            Assert.Equal(raw.SQLITE_OK, raw.sqlite3_bind_blob(statement, 2, UuidCodec.ToBytes(deviceId)));
+            result = raw.sqlite3_step(statement);
+            if (result == raw.SQLITE_DONE)
+            {
+                return 0;
+            }
+
+            Assert.Equal(raw.SQLITE_ROW, result);
+            return raw.sqlite3_column_int64(statement, 0);
+        }
+    }
+
     [Fact]
     public void LoginSavesSeparateTotpInTheSameTransaction()
     {
@@ -341,15 +368,16 @@ public sealed class VaultFileTests
             using (sqlite3 database = VaultFile.Open(path, password))
             {
                 var logins = new VaultLoginStore(database);
-                Assert.Throws<FormatException>(() => logins.Add("Invalid secret", null, null, null, null,
+                Assert.Throws<FormatException>(() => logins.Add(LocalDeviceId, "Invalid secret", null, null, null, null,
                     totpSecret: "invalid!"));
-                loginId = logins.Add("New login", null, null, null, null, username: "new-user", totpSecret: totpSecret);
+                loginId = logins.Add(LocalDeviceId, "New login", null, null, null, null,
+                    username: "new-user", totpSecret: totpSecret);
 
                 Assert.Equal(raw.SQLITE_OK, raw.sqlite3_exec(database, """
                     CREATE TEMP TRIGGER reject_login_insert BEFORE INSERT ON logins
                     BEGIN SELECT RAISE(ABORT, 'test login insert failure'); END;
                     """));
-                Assert.Throws<InvalidOperationException>(() => logins.Add("Failed login", null, null, null, null,
+                Assert.Throws<InvalidOperationException>(() => logins.Add(LocalDeviceId, "Failed login", null, null, null, null,
                     totpSecret: totpSecret));
             }
 
@@ -397,7 +425,7 @@ public sealed class VaultFileTests
             Guid loginId;
             using (sqlite3 database = VaultFile.Open(path, masterPassword))
             {
-                loginId = new VaultLoginStore(database).Add("Example login", null, null, null, null);
+                loginId = new VaultLoginStore(database).Add(LocalDeviceId, "Example login", null, null, null, null);
             }
 
             long earliestCreationTime = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -406,7 +434,7 @@ public sealed class VaultFileTests
             {
                 var cards = new VaultCardStore(database);
                 Assert.Empty(cards.List());
-                cardId = cards.Add(new VaultCardEntry("Example card")
+                cardId = cards.Add(LocalDeviceId, new VaultCardEntry("Example card")
                 {
                     CardholderName = "Example Holder",
                     CardNumber = "0012 3456 7890 0123",
@@ -479,7 +507,7 @@ public sealed class VaultFileTests
                 ExpiryYear = expiryYear
             };
 
-            Assert.Throws<FormatException>(() => cards.Add(card));
+            Assert.Throws<FormatException>(() => cards.Add(LocalDeviceId, card));
             Assert.Empty(cards.List());
         }
         catch (DllNotFoundException)
@@ -508,7 +536,7 @@ public sealed class VaultFileTests
             using (sqlite3 database = VaultFile.Open(path, password))
             {
                 var cards = new VaultCardStore(database);
-                cardId = cards.Add(new VaultCardEntry("First card") { ExpiryYear = 2030, Pin = "0123" });
+                cardId = cards.Add(LocalDeviceId, new VaultCardEntry("First card") { ExpiryYear = 2030, Pin = "0123" });
                 Assert.Equal(raw.SQLITE_OK, raw.sqlite3_exec(database, """
                     UPDATE items SET created_at = 1000, updated_at = 1000 WHERE type = 'card';
                     CREATE TEMP TRIGGER reject_card_update BEFORE UPDATE ON cards
@@ -516,17 +544,19 @@ public sealed class VaultFileTests
                     BEGIN SELECT RAISE(ABORT, 'test card update failure'); END;
                     """));
 
-                cards.Update(cardId, Assert.IsType<VaultCardEntry>(cards.Find(cardId)));
+                cards.Update(LocalDeviceId, cardId, Assert.IsType<VaultCardEntry>(cards.Find(cardId)));
                 Assert.Equal(createdAt, ReadItemUpdateTime(database, cardId));
+                Assert.Equal(1L, ReadItemCounter(database, cardId, LocalDeviceId));
 
-                Assert.Throws<FormatException>(() => cards.Update(cardId,
+                Assert.Throws<FormatException>(() => cards.Update(LocalDeviceId, cardId,
                     new VaultCardEntry("Invalid expiry year") { ExpiryYear = 0 }));
-                Assert.Throws<InvalidOperationException>(() => cards.Update(cardId,
+                Assert.Throws<InvalidOperationException>(() => cards.Update(LocalDeviceId, cardId,
                     new VaultCardEntry("Failed edit") { Notes = "reject" }));
                 Assert.Equal("First card", Assert.Single(cards.List()).Title);
                 Assert.Equal(createdAt, ReadItemUpdateTime(database, cardId));
+                Assert.Equal(1L, ReadItemCounter(database, cardId, LocalDeviceId));
 
-                Assert.Equal(cardId, cards.Update(cardId, new VaultCardEntry(" Updated card ")
+                Assert.Equal(cardId, cards.Update(LocalDeviceId, cardId, new VaultCardEntry(" Updated card ")
                 {
                     CardholderName = "Updated holder",
                     CardNumber = "0012 3456 7890 0123",
@@ -543,6 +573,7 @@ public sealed class VaultFileTests
             Assert.Equal(cardId, summary.Id);
             Assert.Equal(createdAt, summary.CreatedAt);
             Assert.True(ReadItemUpdateTime(reopened, cardId) > createdAt);
+            Assert.Equal(2L, ReadItemCounter(reopened, cardId, LocalDeviceId));
 
             VaultCardEntry edited = Assert.IsType<VaultCardEntry>(reopenedCards.Find(cardId));
             Assert.Equal("Updated card", edited.Title);
@@ -581,7 +612,7 @@ public sealed class VaultFileTests
             {
                 var store = new VaultTotpStore(database);
                 Assert.Empty(store.List());
-                id = store.Add(new VaultTotpEntry("Example account",
+                id = store.Add(LocalDeviceId, new VaultTotpEntry("Example account",
                     "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA")
                 {
                     AccountName = "user@example.com",
@@ -631,24 +662,27 @@ public sealed class VaultFileTests
             VaultFile.Create(path, "Test vault", password, memoryCostKiB: 1024, iterations: 3, parallelism: 2);
 
             DateTimeOffset createdAt = DateTimeOffset.FromUnixTimeMilliseconds(1000);
+            Guid otherDeviceId = Guid.NewGuid();
             Guid loginId;
             Guid otpId;
             using (sqlite3 database = VaultFile.Open(path, password))
             {
-                loginId = new VaultLoginStore(database).Add("Login", null, null, null, null,
+                loginId = new VaultLoginStore(database).Add(LocalDeviceId, "Login", null, null, null, null,
                     totpSecret: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
                 var store = new VaultTotpStore(database);
                 otpId = Assert.Single(store.List()).Id;
                 Assert.Equal(raw.SQLITE_OK, raw.sqlite3_exec(database,
                     "UPDATE items SET created_at = 1000, updated_at = 1000 WHERE type = 'otp';"));
 
-                store.Update(otpId, Assert.IsType<VaultTotpEntry>(store.Find(otpId)));
+                store.Update(otherDeviceId, otpId, Assert.IsType<VaultTotpEntry>(store.Find(otpId)));
                 Assert.Equal(createdAt, ReadItemUpdateTime(database, otpId));
+                Assert.Equal(0L, ReadItemCounter(database, otpId, otherDeviceId));
 
-                Assert.Throws<FormatException>(() => store.Update(otpId, new VaultTotpEntry("Invalid edit", "!")));
+                Assert.Throws<FormatException>(() => store.Update(otherDeviceId, otpId, new VaultTotpEntry("Invalid edit", "!")));
                 Assert.Equal(createdAt, ReadItemUpdateTime(database, otpId));
+                Assert.Equal(0L, ReadItemCounter(database, otpId, otherDeviceId));
 
-                Assert.Equal(otpId, store.Update(otpId, new VaultTotpEntry(" Updated OTP ",
+                Assert.Equal(otpId, store.Update(otherDeviceId, otpId, new VaultTotpEntry(" Updated OTP ",
                     "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA")
                 {
                     AccountName = "updated@example.com",
@@ -665,6 +699,9 @@ public sealed class VaultFileTests
             Assert.Equal(otpId, summary.Id);
             Assert.Equal(createdAt, summary.CreatedAt);
             Assert.True(ReadItemUpdateTime(reopened, otpId) > createdAt);
+            Assert.Equal(1L, ReadItemCounter(reopened, otpId, LocalDeviceId));
+            Assert.Equal(1L, ReadItemCounter(reopened, otpId, otherDeviceId));
+            Assert.Equal(0L, ReadItemCounter(reopened, loginId, otherDeviceId));
             VaultLoginEntry login = Assert.IsType<VaultLoginEntry>(new VaultLoginStore(reopened).Find(loginId));
             Assert.Equal<Guid?>(otpId, login.OtpItemId);
 

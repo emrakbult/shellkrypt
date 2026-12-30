@@ -4,6 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using ShellKrypt.Desktop.Storage;
 using ShellKrypt.Desktop.Views;
+using ShellKrypt.Vault.Identity;
 
 namespace ShellKrypt.Desktop;
 

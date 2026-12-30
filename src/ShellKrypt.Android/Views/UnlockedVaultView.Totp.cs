@@ -117,7 +117,7 @@ public partial class UnlockedVaultView
         await SaveRecordAsync(database =>
         {
             var store = new VaultTotpStore(database);
-            return otpId is { } id ? store.Update(id, entry) : store.Add(entry);
+            return otpId is { } id ? store.Update(_deviceId, id, entry) : store.Add(_deviceId, entry);
         }, "The OTP could not be saved.");
     }
 

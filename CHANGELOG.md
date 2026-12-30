@@ -1,5 +1,15 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.32] - 30/12/2026
+
+### Track local vault revisions by device
+
+- Share persistent device identity storage between Android and desktop.
+- Keep Android device identities out of system backups and device transfers.
+- Store per-device version counters for login, card, and TOTP records in the same SQLite transaction as each change.
+- Start new records at version 1 and increment only the editing device’s counter when a record changes.
+- Add regression coverage for concurrent identity initialization, unchanged saves, failed writes, and independent device counters.
+
 ## [ShellKrypt 0.0.31] - 30/12/2026
 
 ### Add master password changes for Android vaults

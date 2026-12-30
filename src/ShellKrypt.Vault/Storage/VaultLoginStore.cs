@@ -36,28 +36,31 @@ public sealed class VaultLoginStore(sqlite3 database)
             ? uri.AbsoluteUri : website;
     }
 
-    public Guid Add(string title, string? url, string? email, string? password, string? notes,
+    public Guid Add(Guid deviceId, string title, string? url, string? email, string? password, string? notes,
         string? username = null, string? totpSecret = null)
-        => new VaultItemStore(database).Add("login", title, CreateLoginsTable, idBytes =>
+    {
+        var items = new VaultItemStore(database, deviceId);
+        return items.Add("login", title, CreateLoginsTable, idBytes =>
         {
             new VaultTotpStore(database).EnsureTable();
             var entry = new VaultLoginEntry(title, url, email, password, notes, username);
-            Guid? otpItemId = totpSecret is null ? null : InsertLinkedTotp(entry, totpSecret);
+            Guid? otpItemId = totpSecret is null ? null : InsertLinkedTotp(items, entry, totpSecret);
 
             WriteLoginFields("""
                 INSERT INTO logins (item_id, url, email, password, notes, username, otp_item_id)
                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7);
                 """, idBytes, entry, NormalizeWebsite(url), otpItemId);
         });
+    }
 
-    public Guid Update(Guid id, VaultLoginEntry entry, string? totpSecret = null)
+    public Guid Update(Guid deviceId, Guid id, VaultLoginEntry entry, string? totpSecret = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentException.ThrowIfNullOrWhiteSpace(entry.Title);
         string title = entry.Title.Trim();
         string? url = NormalizeWebsite(entry.Url);
 
-        var items = new VaultItemStore(database);
+        var items = new VaultItemStore(database, deviceId);
         return items.Write(() =>
         {
             VaultLoginEntry current = Find(id) ?? throw new InvalidOperationException("The login no longer exists.");
@@ -69,7 +72,7 @@ public sealed class VaultLoginStore(sqlite3 database)
                     throw new InvalidOperationException("The login already has a linked OTP.");
                 }
 
-                otpItemId = InsertLinkedTotp(entry, totpSecret);
+                otpItemId = InsertLinkedTotp(items, entry, totpSecret);
             }
 
             bool fieldsChanged = current.Url != url || current.Email != entry.Email
@@ -81,7 +84,7 @@ public sealed class VaultLoginStore(sqlite3 database)
             }
 
             byte[] idBytes = UuidCodec.ToBytes(id);
-            items.UpdateTitleAndTimestamp(idBytes, "login", title);
+            items.RecordLocalUpdate(idBytes, "login", title);
 
             if (fieldsChanged)
             {
@@ -95,8 +98,8 @@ public sealed class VaultLoginStore(sqlite3 database)
         });
     }
 
-    private Guid InsertLinkedTotp(VaultLoginEntry entry, string secret)
-        => new VaultTotpStore(database).Insert(new VaultTotpEntry(entry.Title, secret)
+    private Guid InsertLinkedTotp(VaultItemStore items, VaultLoginEntry entry, string secret)
+        => new VaultTotpStore(database).Insert(items, new VaultTotpEntry(entry.Title, secret)
         {
             AccountName = string.IsNullOrWhiteSpace(entry.Username) ? entry.Email : entry.Username
         });

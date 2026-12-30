@@ -1,8 +1,8 @@
-using ShellKrypt.Desktop.Storage;
-using Xunit;
 using System.Text.Json;
+using ShellKrypt.Vault.Identity;
+using Xunit;
 
-namespace ShellKrypt.Tests.Desktop.Storage;
+namespace ShellKrypt.Tests.Vault.Identity;
 
 public sealed class DeviceIdentityStoreTests
 {
@@ -199,6 +199,30 @@ public sealed class DeviceIdentityStoreTests
 
             Assert.Throws<JsonException>(() => store.LoadOrCreate());
             Assert.Equal(json, File.ReadAllText(filePath));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ConcurrentFirstLoadsReturnTheSamePersistedIdentity()
+    {
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
+
+        try
+        {
+            Guid[] ids = new Guid[8];
+            Parallel.For(0, ids.Length, index =>
+            {
+                ids[index] = new DeviceIdentityStore(directory.FullName).LoadOrCreate().DeviceId;
+            });
+
+            Guid savedId = new DeviceIdentityStore(directory.FullName).Load().DeviceId;
+            Assert.All(ids, id => Assert.Equal(savedId, id));
+            Assert.Equal(Path.Combine(directory.FullName, "device.json"),
+                Assert.Single(Directory.EnumerateFileSystemEntries(directory.FullName)));
         }
         finally
         {

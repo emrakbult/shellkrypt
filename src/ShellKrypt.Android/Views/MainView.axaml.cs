@@ -9,15 +9,29 @@ namespace ShellKrypt.Android.Views;
 
 public partial class MainView : UserControl
 {
+    private readonly Guid _deviceId;
     private IActivatableLifetime? _activatableLifetime;
     private VaultListEntry? _vaultToDelete;
+    private bool _startupFailed;
 
     public MainView()
         => InitializeComponent();
 
+    internal MainView(Guid deviceId) : this()
+        => _deviceId = deviceId;
+
+    internal void ShowStartupError(string message)
+    {
+        _startupFailed = true;
+        NewVaultButton.IsEnabled = false;
+        VaultList.IsEnabled = false;
+        StatusText.Text = message;
+        StatusText.IsVisible = true;
+    }
+
     private async void OnVaultListLoaded(object? sender, RoutedEventArgs e)
     {
-        if (Design.IsDesignMode)
+        if (_startupFailed || Design.IsDesignMode)
         {
             return;
         }
@@ -90,7 +104,7 @@ public partial class MainView : UserControl
             var unlockedVaultView = new UnlockedVaultView();
             unlockedVaultView.LockRequested += (_, _) => ShowVaultList();
             ShowVaultPage(unlockedVaultView);
-            await unlockedVaultView.OpenAsync(database, vault.Name);
+            await unlockedVaultView.OpenAsync(database, vault.Name, _deviceId);
         };
 
         ShowVaultPage(unlockView);

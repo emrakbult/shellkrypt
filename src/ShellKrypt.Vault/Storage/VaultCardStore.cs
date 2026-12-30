@@ -20,10 +20,10 @@ public sealed class VaultCardStore(sqlite3 database)
         );
         """;
 
-    public Guid Add(VaultCardEntry card)
+    public Guid Add(Guid deviceId, VaultCardEntry card)
     {
         ValidateCard(card);
-        return new VaultItemStore(database).Add("card", card.Title, CreateCardsTable, idBytes =>
+        return new VaultItemStore(database, deviceId).Add("card", card.Title, CreateCardsTable, idBytes =>
             WriteCardFields("""
                 INSERT INTO cards (item_id, cardholder_name, card_number, expiry_month, expiry_year,
                                    validation_code, pin, notes)
@@ -31,13 +31,13 @@ public sealed class VaultCardStore(sqlite3 database)
                 """, idBytes, card));
     }
 
-    public Guid Update(Guid id, VaultCardEntry card)
+    public Guid Update(Guid deviceId, Guid id, VaultCardEntry card)
     {
         ValidateCard(card);
         ArgumentException.ThrowIfNullOrWhiteSpace(card.Title);
         string title = card.Title.Trim();
 
-        var items = new VaultItemStore(database);
+        var items = new VaultItemStore(database, deviceId);
         return items.Write(() =>
         {
             VaultCardEntry current = Find(id) ?? throw new InvalidOperationException("The card no longer exists.");
@@ -50,7 +50,7 @@ public sealed class VaultCardStore(sqlite3 database)
             }
 
             byte[] idBytes = UuidCodec.ToBytes(id);
-            items.UpdateTitleAndTimestamp(idBytes, "card", title);
+            items.RecordLocalUpdate(idBytes, "card", title);
 
             if (fieldsChanged)
             {

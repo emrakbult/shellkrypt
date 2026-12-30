@@ -11,6 +11,7 @@ namespace ShellKrypt.Android.Views;
 public partial class UnlockedVaultView : UserControl
 {
     private sqlite3? _database;
+    private Guid _deviceId;
     private bool _isBusy;
     private TaskCompletionSource? _databaseClosed;
     private VaultLoginSummary? _openLogin;
@@ -26,9 +27,10 @@ public partial class UnlockedVaultView : UserControl
         CardNumberInput.TextChanged += (_, _) => UpdateCardNumberWarning();
     }
 
-    internal Task OpenAsync(sqlite3 database, string name)
+    internal Task OpenAsync(sqlite3 database, string name, Guid deviceId)
     {
         _database = database;
+        _deviceId = deviceId;
         VaultName.Text = name;
         return RefreshRecordsAsync();
     }
@@ -199,8 +201,8 @@ public partial class UnlockedVaultView : UserControl
         {
             var store = new VaultLoginStore(database);
             return loginId is { } id
-                ? store.Update(id, new VaultLoginEntry(title, url, email, password, notes, username), totpSecret)
-                : store.Add(title, url, email, password, notes, username, totpSecret);
+                ? store.Update(_deviceId, id, new VaultLoginEntry(title, url, email, password, notes, username), totpSecret)
+                : store.Add(_deviceId, title, url, email, password, notes, username, totpSecret);
         }, "The login could not be saved.");
     }
 
@@ -240,7 +242,7 @@ public partial class UnlockedVaultView : UserControl
         await SaveRecordAsync(database =>
         {
             var store = new VaultCardStore(database);
-            return cardId is { } id ? store.Update(id, card) : store.Add(card);
+            return cardId is { } id ? store.Update(_deviceId, id, card) : store.Add(_deviceId, card);
         }, "The card could not be saved.");
     }
 

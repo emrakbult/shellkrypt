@@ -27,17 +27,20 @@ public sealed class VaultTotpStore(sqlite3 database)
         );
         """;
 
-    public Guid Add(VaultTotpEntry entry)
-        => new VaultItemStore(database).Write(() => Insert(entry));
+    public Guid Add(Guid deviceId, VaultTotpEntry entry)
+    {
+        var items = new VaultItemStore(database, deviceId);
+        return items.Write(() => Insert(items, entry));
+    }
 
-    public Guid Update(Guid id, VaultTotpEntry entry)
+    public Guid Update(Guid deviceId, Guid id, VaultTotpEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentException.ThrowIfNullOrWhiteSpace(entry.Title);
         Totp.Validate(entry.Secret, entry.Algorithm, entry.Digits, entry.PeriodSeconds);
         string title = entry.Title.Trim();
 
-        var items = new VaultItemStore(database);
+        var items = new VaultItemStore(database, deviceId);
         return items.Write(() =>
         {
             VaultTotpEntry current = Find(id) ?? throw new InvalidOperationException("The OTP no longer exists.");
@@ -50,7 +53,7 @@ public sealed class VaultTotpStore(sqlite3 database)
             }
 
             byte[] idBytes = UuidCodec.ToBytes(id);
-            items.UpdateTitleAndTimestamp(idBytes, "otp", title);
+            items.RecordLocalUpdate(idBytes, "otp", title);
 
             if (fieldsChanged)
             {
@@ -68,11 +71,11 @@ public sealed class VaultTotpStore(sqlite3 database)
     internal void EnsureTable()
         => CheckResult(raw.sqlite3_exec(database, CreateOtpsTable), "initialize the OTP table");
 
-    internal Guid Insert(VaultTotpEntry entry)
+    internal Guid Insert(VaultItemStore items, VaultTotpEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
         Totp.Validate(entry.Secret, entry.Algorithm, entry.Digits, entry.PeriodSeconds);
-        return new VaultItemStore(database).Insert("otp", entry.Title, CreateOtpsTable, idBytes =>
+        return items.Insert("otp", entry.Title, CreateOtpsTable, idBytes =>
             WriteTotpFields("""
                 INSERT INTO otps (item_id, account_name, secret, otp_type, algorithm, digits, period, notes)
                 VALUES (?1, ?2, ?3, 'totp', ?4, ?5, ?6, ?7);
