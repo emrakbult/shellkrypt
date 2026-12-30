@@ -28,6 +28,11 @@ public sealed class VaultCardStore(sqlite3 database)
             throw new ArgumentOutOfRangeException(nameof(card), "The expiry month must be between 1 and 12.");
         }
 
+        if (card.ExpiryYear is < 1)
+        {
+            throw new FormatException("Enter a positive expiry year, or leave it blank.");
+        }
+
         if (card.ValidationCode is { Length: > 0 } securityCode
             && (securityCode.Length is < 3 or > 4 || securityCode.Any(character => !char.IsAsciiDigit(character))))
         {

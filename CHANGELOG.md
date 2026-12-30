@@ -1,5 +1,14 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.30] - 30/12/2026
+
+### Centralize vault creation defaults and record validation
+
+- Share Argon2id defaults between Android and desktop through VaultFile.Create.
+- Normalize login websites on insert and update, and reuse the same method in the Android form.
+- Validate positive card expiry years in VaultCardStore while allowing the field to be empty.
+- Extend tests for website normalization and invalid expiry years.
+
 ## [ShellKrypt 0.0.29] - 27/12/2026
 
 ### Move vault file deletion into the shared Vault library

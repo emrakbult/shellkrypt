@@ -19,6 +19,23 @@ public sealed class VaultLoginStore(sqlite3 database)
         );
         """;
 
+    public static string? NormalizeWebsite(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        string website = text.Trim();
+        if (website.Contains("://", StringComparison.Ordinal))
+        {
+            return website;
+        }
+
+        return Uri.TryCreate($"https://{website}", UriKind.Absolute, out Uri? uri) && uri.UserInfo.Length == 0
+            ? uri.AbsoluteUri : website;
+    }
+
     public Guid Add(string title, string? url, string? email, string? password, string? notes,
         string? username = null, string? totpSecret = null)
         => new VaultItemStore(database).Add("login", title, CreateLoginsTable, idBytes =>
@@ -30,7 +47,7 @@ public sealed class VaultLoginStore(sqlite3 database)
             WriteLoginFields("""
                 INSERT INTO logins (item_id, url, email, password, notes, username, otp_item_id)
                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7);
-                """, idBytes, entry, otpItemId);
+                """, idBytes, entry, NormalizeWebsite(url), otpItemId);
         });
 
     public Guid Update(Guid id, VaultLoginEntry entry, string? totpSecret = null)
@@ -38,6 +55,7 @@ public sealed class VaultLoginStore(sqlite3 database)
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentException.ThrowIfNullOrWhiteSpace(entry.Title);
         string title = entry.Title.Trim();
+        string? url = NormalizeWebsite(entry.Url);
 
         return new VaultItemStore(database).Write(() =>
         {
@@ -53,7 +71,7 @@ public sealed class VaultLoginStore(sqlite3 database)
                 otpItemId = InsertLinkedTotp(entry, totpSecret);
             }
 
-            bool fieldsChanged = current.Url != entry.Url || current.Email != entry.Email
+            bool fieldsChanged = current.Url != url || current.Email != entry.Email
                 || current.Password != entry.Password || current.Notes != entry.Notes
                 || current.Username != entry.Username || current.OtpItemId != otpItemId;
             if (!fieldsChanged && current.Title == title)
@@ -81,7 +99,7 @@ public sealed class VaultLoginStore(sqlite3 database)
                 WriteLoginFields("""
                     UPDATE logins SET url = ?2, email = ?3, password = ?4, notes = ?5,
                                       username = ?6, otp_item_id = ?7 WHERE item_id = ?1;
-                    """, idBytes, entry, otpItemId);
+                    """, idBytes, entry, url, otpItemId);
             }
 
             return id;
@@ -94,7 +112,7 @@ public sealed class VaultLoginStore(sqlite3 database)
             AccountName = string.IsNullOrWhiteSpace(entry.Username) ? entry.Email : entry.Username
         });
 
-    private void WriteLoginFields(string sql, byte[] idBytes, VaultLoginEntry entry, Guid? otpItemId)
+    private void WriteLoginFields(string sql, byte[] idBytes, VaultLoginEntry entry, string? url, Guid? otpItemId)
     {
         int result = raw.sqlite3_prepare_v2(database, sql, out sqlite3_stmt statement);
 
@@ -102,7 +120,7 @@ public sealed class VaultLoginStore(sqlite3 database)
         {
             CheckResult(result, "prepare the login write");
             CheckResult(raw.sqlite3_bind_blob(statement, 1, idBytes), "bind the login ID");
-            BindText(statement, 2, entry.Url);
+            BindText(statement, 2, url);
             BindText(statement, 3, entry.Email);
             BindText(statement, 4, entry.Password);
             BindText(statement, 5, entry.Notes);

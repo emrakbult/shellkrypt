@@ -156,7 +156,7 @@ public partial class UnlockedVaultView : UserControl
     {
         if (!UrlInput.IsReadOnly)
         {
-            UrlInput.Text = NormalizeWebsite(UrlInput.Text);
+            UrlInput.Text = VaultLoginStore.NormalizeWebsite(UrlInput.Text);
         }
     }
 
@@ -169,7 +169,7 @@ public partial class UnlockedVaultView : UserControl
             return;
         }
 
-        string? url = NormalizeWebsite(UrlInput.Text);
+        string? url = UrlInput.Text;
         string? username = OptionalText(UsernameInput.Text);
         string? email = OptionalText(EmailInput.Text);
         string? password = OptionalText(PasswordInput.Text);
@@ -201,7 +201,7 @@ public partial class UnlockedVaultView : UserControl
             return;
         }
 
-        if (!TryReadOptionalInteger(ExpiryYearInput.Text, out int? year) || year is < 1)
+        if (!TryReadOptionalInteger(ExpiryYearInput.Text, out int? year))
         {
             ShowError("Enter a positive expiry year, or leave it blank.");
             return;
@@ -412,23 +412,6 @@ public partial class UnlockedVaultView : UserControl
 
     private static string? OptionalText(string? text)
         => string.IsNullOrEmpty(text) ? null : text;
-
-    private static string? NormalizeWebsite(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return null;
-        }
-
-        string website = text.Trim();
-        if (website.Contains("://", StringComparison.Ordinal))
-        {
-            return website;
-        }
-
-        return Uri.TryCreate($"https://{website}", UriKind.Absolute, out Uri? uri) && uri.UserInfo.Length == 0
-            ? uri.AbsoluteUri : website;
-    }
 
     private static bool TryReadOptionalInteger(string? text, out int? number)
     {

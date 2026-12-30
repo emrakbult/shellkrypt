@@ -161,9 +161,7 @@ public partial class LockedView : UserControl
 
         try
         {
-            Guid vaultId = await Task.Run(() => VaultFile.Create(
-                path, name, passwordBytes, memoryCostKiB: 64 * 1024, iterations: 3,
-                parallelism: 4, description: description));
+            Guid vaultId = await Task.Run(() => VaultFile.Create(path, name, passwordBytes, description: description));
 
             return new VaultRegistryEntry { VaultId = vaultId, VaultPath = path };
         }

@@ -47,8 +47,7 @@ public partial class CreateVaultView : UserControl
             await Task.Run(() =>
             {
                 string path = Path.Combine(VaultDirectory.GetPath(), $"{Guid.NewGuid():N}.skvault");
-                VaultFile.Create(path, name, passwordBytes, memoryCostKiB: 64 * 1024,
-                    iterations: 3, parallelism: 4, description: description);
+                VaultFile.Create(path, name, passwordBytes, description: description);
             });
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException

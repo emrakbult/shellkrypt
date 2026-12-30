@@ -114,8 +114,10 @@ public sealed class VaultFileTests
         }
     }
 
-    [Fact]
-    public void LoginCanBeReadAfterReopeningTheVault()
+    [Theory]
+    [InlineData(" example.com ", "https://example.com/")]
+    [InlineData("http://example.com", "http://example.com")]
+    public void LoginCanBeReadAfterReopeningTheVault(string website, string expectedWebsite)
     {
         DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
 
@@ -133,7 +135,7 @@ public sealed class VaultFileTests
                 var logins = new VaultLoginStore(database);
                 Assert.Empty(logins.List());
 
-                loginId = logins.Add("Example's login", "https://example.com", "user@example.com",
+                loginId = logins.Add("Example's login", website, "user@example.com",
                     " ö' password ", notes: null, username: "example-user");
             }
 
@@ -150,7 +152,7 @@ public sealed class VaultFileTests
 
             VaultLoginEntry login = Assert.IsType<VaultLoginEntry>(reopenedLogins.Find(summary.Id));
             Assert.Equal(summary.Title, login.Title);
-            Assert.Equal("https://example.com", login.Url);
+            Assert.Equal(expectedWebsite, login.Url);
             Assert.Equal(summary.Email, login.Email);
             Assert.Equal(summary.Username, login.Username);
             Assert.Equal(" ö' password ", login.Password);
@@ -204,7 +206,7 @@ public sealed class VaultFileTests
                 Assert.Equal("First login", Assert.Single(logins.List()).Title);
                 Assert.Equal(createdAt, ReadLoginUpdateTime(database));
 
-                logins.Update(loginId, new VaultLoginEntry(" Updated login ", "https://example.com", null,
+                logins.Update(loginId, new VaultLoginEntry(" Updated login ", "example.com", null,
                     "updated password", "Updated note", "updated-user"));
             }
 
@@ -217,7 +219,7 @@ public sealed class VaultFileTests
 
             VaultLoginEntry edited = Assert.IsType<VaultLoginEntry>(reopenedLogins.Find(loginId));
             Assert.Equal("Updated login", edited.Title);
-            Assert.Equal("https://example.com", edited.Url);
+            Assert.Equal("https://example.com/", edited.Url);
             Assert.Equal("updated-user", edited.Username);
             Assert.Null(edited.Email);
             Assert.Equal("updated password", edited.Password);
@@ -378,13 +380,15 @@ public sealed class VaultFileTests
     }
 
     [Theory]
-    [InlineData("01", null)]
-    [InlineData("00000", null)]
-    [InlineData("12a", null)]
-    [InlineData(null, "012")]
-    [InlineData(null, "0123456789012")]
-    [InlineData(null, "012٣")]
-    public void CardRejectsInvalidSecurityCodeOrPin(string? securityCode, string? pin)
+    [InlineData("01", null, null)]
+    [InlineData("00000", null, null)]
+    [InlineData("12a", null, null)]
+    [InlineData(null, "012", null)]
+    [InlineData(null, "0123456789012", null)]
+    [InlineData(null, "012٣", null)]
+    [InlineData(null, null, 0)]
+    [InlineData(null, null, -1)]
+    public void CardRejectsInvalidDetails(string? securityCode, string? pin, int? expiryYear)
     {
         DirectoryInfo directory = Directory.CreateTempSubdirectory("ShellKrypt.Tests-");
 
@@ -397,7 +401,12 @@ public sealed class VaultFileTests
 
             using sqlite3 database = VaultFile.Open(path, masterPassword);
             var cards = new VaultCardStore(database);
-            var card = new VaultCardEntry("Example card") { ValidationCode = securityCode, Pin = pin };
+            var card = new VaultCardEntry("Example card")
+            {
+                ValidationCode = securityCode,
+                Pin = pin,
+                ExpiryYear = expiryYear
+            };
 
             Assert.Throws<FormatException>(() => cards.Add(card));
             Assert.Empty(cards.List());

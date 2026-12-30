@@ -10,13 +10,13 @@ public static class VaultFile
     private const uint SupportedSchemaVersion = 1;
 
     public static Guid Create(
-    string path,
-    string name,
-    byte[] passwordBytes,
-    uint memoryCostKiB,
-    uint iterations,
-    uint parallelism,
-    string description = "")
+        string path,
+        string name,
+        byte[] passwordBytes,
+        uint memoryCostKiB = 64 * 1024,
+        uint iterations = 3,
+        uint parallelism = 4,
+        string description = "")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(name);
