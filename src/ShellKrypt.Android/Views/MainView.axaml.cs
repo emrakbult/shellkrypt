@@ -93,18 +93,26 @@ public partial class MainView : UserControl
 
         var unlockView = new UnlockVaultView { DataContext = vault };
         unlockView.BackRequested += (_, _) => ShowVaultList();
-        unlockView.VaultOpened += async (_, database) =>
+        unlockView.VaultOpened += async (_, session) =>
         {
             if (!ReferenceEquals(VaultPageHost.Content, unlockView))
             {
-                database.Dispose();
+                session.Dispose();
                 return;
             }
 
-            var unlockedVaultView = new UnlockedVaultView();
-            unlockedVaultView.LockRequested += (_, _) => ShowVaultList();
-            ShowVaultPage(unlockedVaultView);
-            await unlockedVaultView.OpenAsync(database, vault.Name, _deviceId);
+            try
+            {
+                var unlockedVaultView = new UnlockedVaultView();
+                unlockedVaultView.LockRequested += (_, _) => ShowVaultList();
+                ShowVaultPage(unlockedVaultView);
+                await unlockedVaultView.OpenAsync(session, vault.Name, _deviceId);
+            }
+            catch
+            {
+                session.Dispose();
+                throw;
+            }
         };
 
         ShowVaultPage(unlockView);
@@ -138,9 +146,12 @@ public partial class MainView : UserControl
         {
             VaultFile.Delete(vault.VaultPath);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+            or NotSupportedException or DllNotFoundException or EntryPointNotFoundException)
         {
-            DeleteVaultError.Text = "The vault could not be deleted.";
+            DeleteVaultError.Text = exception is DllNotFoundException or EntryPointNotFoundException
+                ? "Vault storage is unavailable on this device."
+                : exception.Message;
             DeleteVaultError.IsVisible = true;
             return;
         }
@@ -230,12 +241,13 @@ public partial class MainView : UserControl
 
         try
         {
-            VaultPublicMetadata metadata = VaultHeaderFormat.ReadPublicMetadataFromFile(path);
+            VaultPublicMetadata metadata = VaultFile.ReadPublicMetadata(path);
             string name = string.IsNullOrWhiteSpace(metadata.Name) ? fileName : metadata.Name;
             return new VaultListEntry(name, metadata.Description, path);
         }
         catch (Exception exception) when (
-            exception is IOException or InvalidDataException or UnauthorizedAccessException)
+            exception is IOException or InvalidDataException or UnauthorizedAccessException
+                or NotSupportedException or DllNotFoundException or EntryPointNotFoundException)
         {
             return new VaultListEntry(fileName, "Vault file unavailable.", path, CanUnlock: false);
         }

@@ -32,7 +32,7 @@ public partial class UnlockedVaultView
     }
 
     private Task OpenOtpAsync(VaultTotpSummary otp, bool editing = false)
-        => RunStorageActionAsync(database => new VaultTotpStore(database).Find(otp.Id), entry =>
+        => RunStorageActionAsync(session => new VaultTotpStore(session).Find(otp.Id), entry =>
         {
             if (entry is null)
             {
@@ -114,9 +114,9 @@ public partial class UnlockedVaultView
         };
 
         Guid? otpId = _selectedOtp?.Id;
-        await SaveRecordAsync(database =>
+        await SaveRecordAsync(session =>
         {
-            var store = new VaultTotpStore(database);
+            var store = new VaultTotpStore(session);
             return otpId is { } id ? store.Update(_deviceId, id, entry) : store.Add(_deviceId, entry);
         }, "The OTP could not be saved.");
     }

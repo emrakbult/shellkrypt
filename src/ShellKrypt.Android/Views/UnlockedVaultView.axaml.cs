@@ -4,16 +4,15 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using ShellKrypt.Vault.Cryptography;
 using ShellKrypt.Vault.Storage;
-using SQLitePCL;
 
 namespace ShellKrypt.Android.Views;
 
 public partial class UnlockedVaultView : UserControl
 {
-    private sqlite3? _database;
+    private VaultSession? _session;
     private Guid _deviceId;
     private bool _isBusy;
-    private TaskCompletionSource? _databaseClosed;
+    private TaskCompletionSource? _sessionClosed;
     private VaultLoginSummary? _openLogin;
     private VaultCardSummary? _openCard;
     private bool _hasLinkedLoginOtp;
@@ -27,9 +26,9 @@ public partial class UnlockedVaultView : UserControl
         CardNumberInput.TextChanged += (_, _) => UpdateCardNumberWarning();
     }
 
-    internal Task OpenAsync(sqlite3 database, string name, Guid deviceId)
+    internal Task OpenAsync(VaultSession session, string name, Guid deviceId)
     {
-        _database = database;
+        _session = session;
         _deviceId = deviceId;
         VaultName.Text = name;
         return RefreshRecordsAsync();
@@ -37,16 +36,16 @@ public partial class UnlockedVaultView : UserControl
 
     internal Task CloseAsync()
     {
-        sqlite3? database = _database;
-        _database = null;
+        VaultSession? session = _session;
+        _session = null;
 
         if (_isBusy)
         {
-            _databaseClosed ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _sessionClosed ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         }
         else
         {
-            database?.Dispose();
+            session?.Dispose();
         }
 
         SetLoginFields(null);
@@ -56,7 +55,7 @@ public partial class UnlockedVaultView : UserControl
         LoginList.ItemsSource = null;
         CardList.ItemsSource = null;
         OtpList.ItemsSource = null;
-        return _databaseClosed?.Task ?? Task.CompletedTask;
+        return _sessionClosed?.Task ?? Task.CompletedTask;
     }
 
     private void OnLockClicked(object? sender, RoutedEventArgs e)
@@ -76,11 +75,11 @@ public partial class UnlockedVaultView : UserControl
     }
 
     private Task OpenLoginAsync(VaultLoginSummary login)
-        => RunStorageActionAsync(database =>
+        => RunStorageActionAsync(session =>
         {
-            VaultLoginEntry? entry = new VaultLoginStore(database).Find(login.Id);
+            VaultLoginEntry? entry = new VaultLoginStore(session).Find(login.Id);
             VaultTotpEntry? otp = entry?.OtpItemId is { } otpId
-                ? new VaultTotpStore(database).Find(otpId) : null;
+                ? new VaultTotpStore(session).Find(otpId) : null;
             return (Login: entry, Otp: otp);
         }, details =>
         {
@@ -115,7 +114,7 @@ public partial class UnlockedVaultView : UserControl
     }
 
     private Task OpenCardAsync(VaultCardSummary card)
-        => RunStorageActionAsync(database => new VaultCardStore(database).Find(card.Id), entry =>
+        => RunStorageActionAsync(session => new VaultCardStore(session).Find(card.Id), entry =>
         {
             if (entry is null)
             {
@@ -197,9 +196,9 @@ public partial class UnlockedVaultView : UserControl
         string? totpSecret = string.IsNullOrWhiteSpace(LoginTotpInput.Text) ? null : LoginTotpInput.Text;
 
         Guid? loginId = _openLogin?.Id;
-        await SaveRecordAsync(database =>
+        await SaveRecordAsync(session =>
         {
-            var store = new VaultLoginStore(database);
+            var store = new VaultLoginStore(session);
             return loginId is { } id
                 ? store.Update(_deviceId, id, new VaultLoginEntry(title, url, email, password, notes, username), totpSecret)
                 : store.Add(_deviceId, title, url, email, password, notes, username, totpSecret);
@@ -239,14 +238,14 @@ public partial class UnlockedVaultView : UserControl
         };
 
         Guid? cardId = _openCard?.Id;
-        await SaveRecordAsync(database =>
+        await SaveRecordAsync(session =>
         {
-            var store = new VaultCardStore(database);
+            var store = new VaultCardStore(session);
             return cardId is { } id ? store.Update(_deviceId, id, card) : store.Add(_deviceId, card);
         }, "The card could not be saved.");
     }
 
-    private async Task SaveRecordAsync(Func<sqlite3, Guid> save, string errorMessage)
+    private async Task SaveRecordAsync(Func<VaultSession, Guid> save, string errorMessage)
     {
         try
         {
@@ -257,7 +256,7 @@ public partial class UnlockedVaultView : UserControl
         }
         catch (FormatException exception)
         {
-            if (_database is not null)
+            if (_session is not null)
             {
                 ShowError(exception.Message);
             }
@@ -265,8 +264,8 @@ public partial class UnlockedVaultView : UserControl
     }
 
     private Task RefreshRecordsAsync()
-        => RunStorageActionAsync(database => (Logins: new VaultLoginStore(database).List(),
-            Cards: new VaultCardStore(database).List(), Otps: new VaultTotpStore(database).List()), records =>
+        => RunStorageActionAsync(session => (Logins: new VaultLoginStore(session).List(),
+            Cards: new VaultCardStore(session).List(), Otps: new VaultTotpStore(session).List()), records =>
         {
             LoginList.ItemsSource = records.Logins;
             CardList.ItemsSource = records.Cards;
@@ -278,9 +277,9 @@ public partial class UnlockedVaultView : UserControl
         }, "Records could not be loaded.");
 
     private async Task<bool> RunStorageActionAsync<T>(
-        Func<sqlite3, T> operation, Action<T> onSuccess, string errorMessage)
+        Func<VaultSession, T> operation, Action<T> onSuccess, string errorMessage)
     {
-        if (_database is not { } database || _isBusy)
+        if (_session is not { } session || _isBusy)
         {
             return false;
         }
@@ -292,11 +291,11 @@ public partial class UnlockedVaultView : UserControl
         T result;
         try
         {
-            result = await Task.Run(() => operation(database));
+            result = await Task.Run(() => operation(session));
         }
         catch (InvalidOperationException)
         {
-            if (_database is not null)
+            if (_session is not null)
             {
                 ShowError(errorMessage);
             }
@@ -306,10 +305,10 @@ public partial class UnlockedVaultView : UserControl
         finally
         {
             _isBusy = false;
-            if (_database is null)
+            if (_session is null)
             {
-                database.Dispose();
-                _databaseClosed?.TrySetResult();
+                session.Dispose();
+                _sessionClosed?.TrySetResult();
             }
             else
             {
@@ -317,7 +316,7 @@ public partial class UnlockedVaultView : UserControl
             }
         }
 
-        if (_database is null)
+        if (_session is null)
         {
             return false;
         }

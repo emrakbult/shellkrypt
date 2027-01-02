@@ -4,14 +4,13 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using ShellKrypt.Vault.Storage;
-using SQLitePCL;
 
 namespace ShellKrypt.Android.Views;
 
 public partial class UnlockVaultView : UserControl
 {
     internal event EventHandler? BackRequested;
-    internal event EventHandler<sqlite3>? VaultOpened;
+    internal event EventHandler<VaultSession>? VaultOpened;
     internal Task PendingOperation { get; private set; } = Task.CompletedTask;
 
     public UnlockVaultView()
@@ -43,10 +42,10 @@ public partial class UnlockVaultView : UserControl
         FormPage.IsEnabled = false;
         UnlockButton.Content = "Unlocking…";
 
-        sqlite3 database;
+        VaultSession session;
         try
         {
-            database = await Task.Run(() => VaultFile.Open(path, passwordBytes));
+            session = await Task.Run(() => VaultFile.Open(path, passwordBytes));
         }
         catch (CryptographicException)
         {
@@ -71,11 +70,11 @@ public partial class UnlockVaultView : UserControl
 
         if (VaultOpened is { } vaultOpened)
         {
-            vaultOpened(this, database);
+            vaultOpened(this, session);
         }
         else
         {
-            database.Dispose();
+            session.Dispose();
         }
     }
 

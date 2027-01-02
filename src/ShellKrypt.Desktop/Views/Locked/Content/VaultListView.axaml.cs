@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using ShellKrypt.Desktop.Storage;
 using ShellKrypt.Vault.Format;
+using ShellKrypt.Vault.Storage;
 
 namespace ShellKrypt.Desktop.Views.Locked.Content;
 
@@ -63,7 +64,7 @@ public partial class VaultListView : UserControl
         try
         {
             VaultPublicMetadata metadata =
-                VaultHeaderFormat.ReadPublicMetadataFromFile(entry.VaultPath);
+                VaultFile.ReadPublicMetadata(entry.VaultPath);
 
             if (metadata.VaultId != entry.VaultId)
             {
@@ -73,8 +74,8 @@ public partial class VaultListView : UserControl
             return new VaultListItem(metadata.Name, metadata.Description, entry);
         }
         catch (Exception exception) when (
-            exception is IOException or InvalidDataException
-                or UnauthorizedAccessException or ArgumentException)
+            exception is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException
+                or NotSupportedException or DllNotFoundException or EntryPointNotFoundException)
         {
             return new VaultListItem(fileName, "Vault file unavailable.");
         }

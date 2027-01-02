@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 
 namespace ShellKrypt.Vault.Storage;
 
-public static class SqlCipherRuntime
+internal static class SqlCipherRuntime
 {
     [DllImport("shellkrypt_vfs", EntryPoint = "shellkrypt_vfs_register",
         CallingConvention = CallingConvention.Cdecl)]

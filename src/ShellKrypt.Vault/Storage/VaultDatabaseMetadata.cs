@@ -4,7 +4,7 @@ using static ShellKrypt.Vault.Storage.SqlCipherRuntime;
 
 namespace ShellKrypt.Vault.Storage;
 
-public static class VaultDatabaseMetadata
+internal static class VaultDatabaseMetadata
 {
     public static void Initialize(sqlite3 database, Guid vaultId)
     {

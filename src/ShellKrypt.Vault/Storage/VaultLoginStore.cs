@@ -5,7 +5,7 @@ using static ShellKrypt.Vault.Storage.VaultItemStore;
 
 namespace ShellKrypt.Vault.Storage;
 
-public sealed class VaultLoginStore(sqlite3 database)
+public sealed class VaultLoginStore(VaultSession session)
 {
     private const string CreateLoginsTable = """
         CREATE TABLE IF NOT EXISTS logins (
@@ -38,15 +38,19 @@ public sealed class VaultLoginStore(sqlite3 database)
 
     public Guid Add(Guid deviceId, string title, string? url, string? email, string? password, string? notes,
         string? username = null, string? totpSecret = null)
+        => session.Use(database => Add(database, deviceId, title, url, email, password, notes, username, totpSecret));
+
+    private static Guid Add(sqlite3 database, Guid deviceId, string title, string? url, string? email,
+        string? password, string? notes, string? username, string? totpSecret)
     {
         var items = new VaultItemStore(database, deviceId);
         return items.Add("login", title, CreateLoginsTable, idBytes =>
         {
-            new VaultTotpStore(database).EnsureTable();
+            VaultTotpStore.EnsureTable(database);
             var entry = new VaultLoginEntry(title, url, email, password, notes, username);
-            Guid? otpItemId = totpSecret is null ? null : InsertLinkedTotp(items, entry, totpSecret);
+            Guid? otpItemId = totpSecret is null ? null : InsertLinkedTotp(database, items, entry, totpSecret);
 
-            WriteLoginFields("""
+            WriteLoginFields(database, """
                 INSERT INTO logins (item_id, url, email, password, notes, username, otp_item_id)
                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7);
                 """, idBytes, entry, NormalizeWebsite(url), otpItemId);
@@ -54,6 +58,9 @@ public sealed class VaultLoginStore(sqlite3 database)
     }
 
     public Guid Update(Guid deviceId, Guid id, VaultLoginEntry entry, string? totpSecret = null)
+        => session.Use(database => Update(database, deviceId, id, entry, totpSecret));
+
+    private static Guid Update(sqlite3 database, Guid deviceId, Guid id, VaultLoginEntry entry, string? totpSecret)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentException.ThrowIfNullOrWhiteSpace(entry.Title);
@@ -63,7 +70,7 @@ public sealed class VaultLoginStore(sqlite3 database)
         var items = new VaultItemStore(database, deviceId);
         return items.Write(() =>
         {
-            VaultLoginEntry current = Find(id) ?? throw new InvalidOperationException("The login no longer exists.");
+            VaultLoginEntry current = Find(database, id) ?? throw new InvalidOperationException("The login no longer exists.");
             Guid? otpItemId = current.OtpItemId;
             if (totpSecret is not null)
             {
@@ -72,7 +79,7 @@ public sealed class VaultLoginStore(sqlite3 database)
                     throw new InvalidOperationException("The login already has a linked OTP.");
                 }
 
-                otpItemId = InsertLinkedTotp(items, entry, totpSecret);
+                otpItemId = InsertLinkedTotp(database, items, entry, totpSecret);
             }
 
             bool fieldsChanged = current.Url != url || current.Email != entry.Email
@@ -88,7 +95,7 @@ public sealed class VaultLoginStore(sqlite3 database)
 
             if (fieldsChanged)
             {
-                WriteLoginFields("""
+                WriteLoginFields(database, """
                     UPDATE logins SET url = ?2, email = ?3, password = ?4, notes = ?5,
                                       username = ?6, otp_item_id = ?7 WHERE item_id = ?1;
                     """, idBytes, entry, url, otpItemId);
@@ -98,13 +105,14 @@ public sealed class VaultLoginStore(sqlite3 database)
         });
     }
 
-    private Guid InsertLinkedTotp(VaultItemStore items, VaultLoginEntry entry, string secret)
-        => new VaultTotpStore(database).Insert(items, new VaultTotpEntry(entry.Title, secret)
+    private static Guid InsertLinkedTotp(sqlite3 database, VaultItemStore items, VaultLoginEntry entry, string secret)
+        => VaultTotpStore.Insert(database, items, new VaultTotpEntry(entry.Title, secret)
         {
             AccountName = string.IsNullOrWhiteSpace(entry.Username) ? entry.Email : entry.Username
         });
 
-    private void WriteLoginFields(string sql, byte[] idBytes, VaultLoginEntry entry, string? url, Guid? otpItemId)
+    private static void WriteLoginFields(sqlite3 database, string sql, byte[] idBytes, VaultLoginEntry entry,
+        string? url, Guid? otpItemId)
     {
         int result = raw.sqlite3_prepare_v2(database, sql, out sqlite3_stmt statement);
 
@@ -126,6 +134,9 @@ public sealed class VaultLoginStore(sqlite3 database)
     }
 
     public IReadOnlyList<VaultLoginSummary> List()
+        => session.Use(List);
+
+    private static IReadOnlyList<VaultLoginSummary> List(sqlite3 database)
     {
         if (!HasTable(database, "logins"))
         {
@@ -160,6 +171,9 @@ public sealed class VaultLoginStore(sqlite3 database)
     }
 
     public VaultLoginEntry? Find(Guid id)
+        => session.Use(database => Find(database, id));
+
+    private static VaultLoginEntry? Find(sqlite3 database, Guid id)
     {
         if (!HasTable(database, "logins"))
         {

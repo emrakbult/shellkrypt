@@ -6,7 +6,7 @@ using static ShellKrypt.Vault.Storage.VaultItemStore;
 
 namespace ShellKrypt.Vault.Storage;
 
-public sealed class VaultTotpStore(sqlite3 database)
+public sealed class VaultTotpStore(VaultSession session)
 {
     private const string CreateOtpsTable = """
         CREATE TABLE IF NOT EXISTS otps (
@@ -28,12 +28,16 @@ public sealed class VaultTotpStore(sqlite3 database)
         """;
 
     public Guid Add(Guid deviceId, VaultTotpEntry entry)
-    {
-        var items = new VaultItemStore(database, deviceId);
-        return items.Write(() => Insert(items, entry));
-    }
+        => session.Use(database =>
+        {
+            var items = new VaultItemStore(database, deviceId);
+            return items.Write(() => Insert(database, items, entry));
+        });
 
     public Guid Update(Guid deviceId, Guid id, VaultTotpEntry entry)
+        => session.Use(database => Update(database, deviceId, id, entry));
+
+    private static Guid Update(sqlite3 database, Guid deviceId, Guid id, VaultTotpEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentException.ThrowIfNullOrWhiteSpace(entry.Title);
@@ -43,7 +47,7 @@ public sealed class VaultTotpStore(sqlite3 database)
         var items = new VaultItemStore(database, deviceId);
         return items.Write(() =>
         {
-            VaultTotpEntry current = Find(id) ?? throw new InvalidOperationException("The OTP no longer exists.");
+            VaultTotpEntry current = Find(database, id) ?? throw new InvalidOperationException("The OTP no longer exists.");
             bool fieldsChanged = current.AccountName != entry.AccountName || current.Secret != entry.Secret
                 || current.Algorithm != entry.Algorithm || current.Digits != entry.Digits
                 || current.PeriodSeconds != entry.PeriodSeconds || current.Notes != entry.Notes;
@@ -57,7 +61,7 @@ public sealed class VaultTotpStore(sqlite3 database)
 
             if (fieldsChanged)
             {
-                WriteTotpFields("""
+                WriteTotpFields(database, """
                     UPDATE otps SET account_name = ?2, secret = ?3, algorithm = ?4,
                                     digits = ?5, period = ?6, notes = ?7
                     WHERE item_id = ?1 AND otp_type = 'totp';
@@ -68,21 +72,21 @@ public sealed class VaultTotpStore(sqlite3 database)
         });
     }
 
-    internal void EnsureTable()
+    internal static void EnsureTable(sqlite3 database)
         => CheckResult(raw.sqlite3_exec(database, CreateOtpsTable), "initialize the OTP table");
 
-    internal Guid Insert(VaultItemStore items, VaultTotpEntry entry)
+    internal static Guid Insert(sqlite3 database, VaultItemStore items, VaultTotpEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
         Totp.Validate(entry.Secret, entry.Algorithm, entry.Digits, entry.PeriodSeconds);
         return items.Insert("otp", entry.Title, CreateOtpsTable, idBytes =>
-            WriteTotpFields("""
+            WriteTotpFields(database, """
                 INSERT INTO otps (item_id, account_name, secret, otp_type, algorithm, digits, period, notes)
                 VALUES (?1, ?2, ?3, 'totp', ?4, ?5, ?6, ?7);
                 """, idBytes, entry));
     }
 
-    private void WriteTotpFields(string sql, byte[] idBytes, VaultTotpEntry entry)
+    private static void WriteTotpFields(sqlite3 database, string sql, byte[] idBytes, VaultTotpEntry entry)
     {
         int result = raw.sqlite3_prepare_v2(database, sql, out sqlite3_stmt statement);
 
@@ -101,6 +105,9 @@ public sealed class VaultTotpStore(sqlite3 database)
     }
 
     public IReadOnlyList<VaultTotpSummary> List()
+        => session.Use(List);
+
+    private static IReadOnlyList<VaultTotpSummary> List(sqlite3 database)
     {
         if (!HasTable(database, "otps"))
         {
@@ -134,6 +141,9 @@ public sealed class VaultTotpStore(sqlite3 database)
     }
 
     public VaultTotpEntry? Find(Guid id)
+        => session.Use(database => Find(database, id));
+
+    private static VaultTotpEntry? Find(sqlite3 database, Guid id)
     {
         if (!HasTable(database, "otps"))
         {

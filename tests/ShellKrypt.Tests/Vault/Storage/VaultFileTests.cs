@@ -60,7 +60,7 @@ public sealed class VaultFileTests
             {
                 Assert.Throws<InvalidDataException>(() =>
                 {
-                    using sqlite3 unexpected = VaultFile.Open(path, password);
+                    using VaultSession unexpected = VaultFile.Open(path, password);
                 });
 
                 byte[] original = File.ReadAllBytes(path);
@@ -71,11 +71,11 @@ public sealed class VaultFileTests
                 return;
             }
 
-            using sqlite3 opened = VaultFile.Open(path, password);
+            using VaultSession opened = VaultFile.Open(path, password);
 
-            Assert.Equal(vaultId, VaultDatabaseMetadata.ReadVaultId(opened));
+            Assert.Equal(vaultId, opened.PublicMetadata.VaultId);
         }
-        catch (DllNotFoundException)
+        catch (Exception exception) when (exception is DllNotFoundException or PlatformNotSupportedException)
         {
             Assert.Skip("The native SQLCipher and ShellKrypt VFS libraries are required.");
         }
@@ -101,19 +101,19 @@ public sealed class VaultFileTests
                 memoryCostKiB: 1024, iterations: 3, parallelism: 2);
 
             VaultPublicMetadata metadata =
-                VaultHeaderFormat.ReadPublicMetadataFromFile(path);
+                VaultFile.ReadPublicMetadata(path);
 
             Assert.Equal(vaultId, metadata.VaultId);
 
-            using (sqlite3 database = VaultFile.Open(path, password))
+            using (VaultSession database = VaultFile.Open(path, password))
             {
-                Assert.Equal(vaultId, VaultDatabaseMetadata.ReadVaultId(database));
+                Assert.Equal(vaultId, database.PublicMetadata.VaultId);
             }
 
             Assert.Equal(path, Assert.Single(
                 Directory.EnumerateFileSystemEntries(directory.FullName)));
         }
-        catch (DllNotFoundException)
+        catch (Exception exception) when (exception is DllNotFoundException or PlatformNotSupportedException)
         {
             Assert.Skip("The native SQLCipher and ShellKrypt VFS libraries are required.");
         }
@@ -137,13 +137,13 @@ public sealed class VaultFileTests
                 memoryCostKiB: 1024, iterations: 3, parallelism: 2, description: "Test description");
 
             Guid loginId;
-            using (sqlite3 database = VaultFile.Open(path, oldPassword))
+            using (VaultSession database = VaultFile.Open(path, oldPassword))
             {
                 loginId = new VaultLoginStore(database).Add(LocalDeviceId, "Example", null, null, "Saved password", null);
             }
 
             byte[] original = File.ReadAllBytes(path);
-            VaultPublicMetadata originalMetadata = VaultHeaderFormat.ReadPublicMetadataFromFile(path);
+            VaultPublicMetadata originalMetadata = VaultFile.ReadPublicMetadata(path);
             Assert.ThrowsAny<CryptographicException>(() => VaultFile.ChangePassword(path, newPassword, oldPassword));
             Assert.Equal(original, File.ReadAllBytes(path));
 
@@ -153,7 +153,7 @@ public sealed class VaultFileTests
             Assert.True(original.AsSpan(VaultHeaderFormat.HeaderSize)
                 .SequenceEqual(changed.AsSpan(VaultHeaderFormat.HeaderSize)));
 
-            VaultPublicMetadata metadata = VaultHeaderFormat.ReadPublicMetadataFromFile(path);
+            VaultPublicMetadata metadata = VaultFile.ReadPublicMetadata(path);
             Assert.Equal(vaultId, metadata.VaultId);
             Assert.Equal(originalMetadata.Name, metadata.Name);
             Assert.Equal(originalMetadata.Description, metadata.Description);
@@ -165,10 +165,10 @@ public sealed class VaultFileTests
 
             Assert.ThrowsAny<CryptographicException>(() =>
             {
-                using sqlite3 unexpected = VaultFile.Open(path, oldPassword);
+                using VaultSession unexpected = VaultFile.Open(path, oldPassword);
             });
 
-            using (sqlite3 reopened = VaultFile.Open(path, newPassword))
+            using (VaultSession reopened = VaultFile.Open(path, newPassword))
             {
                 VaultLoginEntry login = Assert.IsType<VaultLoginEntry>(new VaultLoginStore(reopened).Find(loginId));
                 Assert.Equal("Saved password", login.Password);
@@ -176,7 +176,7 @@ public sealed class VaultFileTests
 
             Assert.Equal(path, Assert.Single(Directory.EnumerateFileSystemEntries(directory.FullName)));
         }
-        catch (DllNotFoundException)
+        catch (Exception exception) when (exception is DllNotFoundException or PlatformNotSupportedException)
         {
             Assert.Skip("The native SQLCipher and ShellKrypt VFS libraries are required.");
         }
@@ -202,7 +202,7 @@ public sealed class VaultFileTests
 
             long earliestCreationTime = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             Guid loginId;
-            using (sqlite3 database = VaultFile.Open(path, masterPassword))
+            using (VaultSession database = VaultFile.Open(path, masterPassword))
             {
                 var logins = new VaultLoginStore(database);
                 Assert.Empty(logins.List());
@@ -211,7 +211,7 @@ public sealed class VaultFileTests
                     " ö' password ", notes: null, username: "example-user");
             }
 
-            using sqlite3 reopened = VaultFile.Open(path, masterPassword);
+            using VaultSession reopened = VaultFile.Open(path, masterPassword);
             var reopenedLogins = new VaultLoginStore(reopened);
             VaultLoginSummary summary = Assert.Single(reopenedLogins.List());
             Assert.Equal(loginId, summary.Id);
@@ -231,7 +231,7 @@ public sealed class VaultFileTests
             Assert.Null(login.Notes);
             Assert.Null(login.OtpItemId);
         }
-        catch (DllNotFoundException)
+        catch (Exception exception) when (exception is DllNotFoundException or PlatformNotSupportedException)
         {
             Assert.Skip("The native SQLCipher and ShellKrypt VFS libraries are required.");
         }
@@ -256,13 +256,13 @@ public sealed class VaultFileTests
             DateTimeOffset createdAt = DateTimeOffset.FromUnixTimeMilliseconds(1000);
             Guid loginId;
             Guid otpId;
-            using (sqlite3 database = VaultFile.Open(path, password))
+            using (VaultSession database = VaultFile.Open(path, password))
             {
                 var logins = new VaultLoginStore(database);
                 loginId = logins.Add(LocalDeviceId, "First login", null, "first@example.com", "first password", null,
                     totpSecret: totpSecret);
                 otpId = Assert.Single(new VaultTotpStore(database).List()).Id;
-                Assert.Equal(raw.SQLITE_OK, raw.sqlite3_exec(database, """
+                Assert.Equal(raw.SQLITE_OK, Exec(database, """
                     UPDATE items SET created_at = 1000, updated_at = 1000 WHERE type = 'login';
                     CREATE TEMP TRIGGER reject_login_update BEFORE UPDATE ON logins
                     WHEN NEW.username = 'reject'
@@ -284,7 +284,7 @@ public sealed class VaultFileTests
                     "updated password", "Updated note", "updated-user"));
             }
 
-            using sqlite3 reopened = VaultFile.Open(path, password);
+            using VaultSession reopened = VaultFile.Open(path, password);
             var reopenedLogins = new VaultLoginStore(reopened);
             VaultLoginSummary summary = Assert.Single(reopenedLogins.List());
             Assert.Equal(loginId, summary.Id);
@@ -308,7 +308,7 @@ public sealed class VaultFileTests
             Assert.Equal("First login", otp.Title);
             Assert.Equal(totpSecret, otp.Secret);
         }
-        catch (DllNotFoundException)
+        catch (Exception exception) when (exception is DllNotFoundException or PlatformNotSupportedException)
         {
             Assert.Skip("The native SQLCipher and ShellKrypt VFS libraries are required.");
         }
@@ -318,39 +318,44 @@ public sealed class VaultFileTests
         }
     }
 
-    private static DateTimeOffset ReadItemUpdateTime(sqlite3 database, Guid id)
-    {
-        int result = raw.sqlite3_prepare_v2(database,
-            "SELECT updated_at FROM items WHERE id = ?1;", out sqlite3_stmt statement);
-        using (statement)
-        {
-            Assert.Equal(raw.SQLITE_OK, result);
-            Assert.Equal(raw.SQLITE_OK, raw.sqlite3_bind_blob(statement, 1, UuidCodec.ToBytes(id)));
-            Assert.Equal(raw.SQLITE_ROW, raw.sqlite3_step(statement));
-            return DateTimeOffset.FromUnixTimeMilliseconds(raw.sqlite3_column_int64(statement, 0));
-        }
-    }
+    private static int Exec(VaultSession session, string sql)
+        => session.Use(database => raw.sqlite3_exec(database, sql));
 
-    private static long ReadItemCounter(sqlite3 database, Guid itemId, Guid deviceId)
-    {
-        int result = raw.sqlite3_prepare_v2(database, """
-            SELECT counter FROM item_versions WHERE item_id = ?1 AND device_id = ?2;
-            """, out sqlite3_stmt statement);
-        using (statement)
+    private static DateTimeOffset ReadItemUpdateTime(VaultSession session, Guid id)
+        => session.Use(database =>
         {
-            Assert.Equal(raw.SQLITE_OK, result);
-            Assert.Equal(raw.SQLITE_OK, raw.sqlite3_bind_blob(statement, 1, UuidCodec.ToBytes(itemId)));
-            Assert.Equal(raw.SQLITE_OK, raw.sqlite3_bind_blob(statement, 2, UuidCodec.ToBytes(deviceId)));
-            result = raw.sqlite3_step(statement);
-            if (result == raw.SQLITE_DONE)
+            int result = raw.sqlite3_prepare_v2(database,
+                "SELECT updated_at FROM items WHERE id = ?1;", out sqlite3_stmt statement);
+            using (statement)
             {
-                return 0;
+                Assert.Equal(raw.SQLITE_OK, result);
+                Assert.Equal(raw.SQLITE_OK, raw.sqlite3_bind_blob(statement, 1, UuidCodec.ToBytes(id)));
+                Assert.Equal(raw.SQLITE_ROW, raw.sqlite3_step(statement));
+                return DateTimeOffset.FromUnixTimeMilliseconds(raw.sqlite3_column_int64(statement, 0));
             }
+        });
 
-            Assert.Equal(raw.SQLITE_ROW, result);
-            return raw.sqlite3_column_int64(statement, 0);
-        }
-    }
+    private static long ReadItemCounter(VaultSession session, Guid itemId, Guid deviceId)
+        => session.Use(database =>
+        {
+            int result = raw.sqlite3_prepare_v2(database, """
+                SELECT counter FROM item_versions WHERE item_id = ?1 AND device_id = ?2;
+                """, out sqlite3_stmt statement);
+            using (statement)
+            {
+                Assert.Equal(raw.SQLITE_OK, result);
+                Assert.Equal(raw.SQLITE_OK, raw.sqlite3_bind_blob(statement, 1, UuidCodec.ToBytes(itemId)));
+                Assert.Equal(raw.SQLITE_OK, raw.sqlite3_bind_blob(statement, 2, UuidCodec.ToBytes(deviceId)));
+                result = raw.sqlite3_step(statement);
+                if (result == raw.SQLITE_DONE)
+                {
+                    return 0;
+                }
+
+                Assert.Equal(raw.SQLITE_ROW, result);
+                return raw.sqlite3_column_int64(statement, 0);
+            }
+        });
 
     [Fact]
     public void LoginSavesSeparateTotpInTheSameTransaction()
@@ -365,7 +370,7 @@ public sealed class VaultFileTests
 
             const string totpSecret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
             Guid loginId;
-            using (sqlite3 database = VaultFile.Open(path, password))
+            using (VaultSession database = VaultFile.Open(path, password))
             {
                 var logins = new VaultLoginStore(database);
                 Assert.Throws<FormatException>(() => logins.Add(LocalDeviceId, "Invalid secret", null, null, null, null,
@@ -373,7 +378,7 @@ public sealed class VaultFileTests
                 loginId = logins.Add(LocalDeviceId, "New login", null, null, null, null,
                     username: "new-user", totpSecret: totpSecret);
 
-                Assert.Equal(raw.SQLITE_OK, raw.sqlite3_exec(database, """
+                Assert.Equal(raw.SQLITE_OK, Exec(database, """
                     CREATE TEMP TRIGGER reject_login_insert BEFORE INSERT ON logins
                     BEGIN SELECT RAISE(ABORT, 'test login insert failure'); END;
                     """));
@@ -381,7 +386,7 @@ public sealed class VaultFileTests
                     totpSecret: totpSecret));
             }
 
-            using sqlite3 reopened = VaultFile.Open(path, password);
+            using VaultSession reopened = VaultFile.Open(path, password);
             var reopenedLogins = new VaultLoginStore(reopened);
             Assert.Equal(loginId, Assert.Single(reopenedLogins.List()).Id);
             VaultLoginEntry login = Assert.IsType<VaultLoginEntry>(reopenedLogins.Find(loginId));
@@ -396,7 +401,7 @@ public sealed class VaultFileTests
             Assert.Equal(("287082", 1), Totp.Generate(otp.Secret, DateTimeOffset.FromUnixTimeSeconds(59),
                 otp.Algorithm, otp.Digits, otp.PeriodSeconds));
         }
-        catch (DllNotFoundException)
+        catch (Exception exception) when (exception is DllNotFoundException or PlatformNotSupportedException)
         {
             Assert.Skip("The native SQLCipher and ShellKrypt VFS libraries are required.");
         }
@@ -423,14 +428,14 @@ public sealed class VaultFileTests
                 memoryCostKiB: 1024, iterations: 3, parallelism: 2);
 
             Guid loginId;
-            using (sqlite3 database = VaultFile.Open(path, masterPassword))
+            using (VaultSession database = VaultFile.Open(path, masterPassword))
             {
                 loginId = new VaultLoginStore(database).Add(LocalDeviceId, "Example login", null, null, null, null);
             }
 
             long earliestCreationTime = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             Guid cardId;
-            using (sqlite3 database = VaultFile.Open(path, masterPassword))
+            using (VaultSession database = VaultFile.Open(path, masterPassword))
             {
                 var cards = new VaultCardStore(database);
                 Assert.Empty(cards.List());
@@ -446,7 +451,7 @@ public sealed class VaultFileTests
                 });
             }
 
-            using sqlite3 reopened = VaultFile.Open(path, masterPassword);
+            using VaultSession reopened = VaultFile.Open(path, masterPassword);
             Assert.Equal(loginId, Assert.Single(new VaultLoginStore(reopened).List()).Id);
 
             var reopenedCards = new VaultCardStore(reopened);
@@ -468,7 +473,7 @@ public sealed class VaultFileTests
             Assert.Equal(pin, card.Pin);
             Assert.Equal("Test card", card.Notes);
         }
-        catch (DllNotFoundException)
+        catch (Exception exception) when (exception is DllNotFoundException or PlatformNotSupportedException)
         {
             Assert.Skip("The native SQLCipher and ShellKrypt VFS libraries are required.");
         }
@@ -498,7 +503,7 @@ public sealed class VaultFileTests
             VaultFile.Create(path, "Test vault", masterPassword,
                 memoryCostKiB: 1024, iterations: 3, parallelism: 2);
 
-            using sqlite3 database = VaultFile.Open(path, masterPassword);
+            using VaultSession database = VaultFile.Open(path, masterPassword);
             var cards = new VaultCardStore(database);
             var card = new VaultCardEntry("Example card")
             {
@@ -510,7 +515,7 @@ public sealed class VaultFileTests
             Assert.Throws<FormatException>(() => cards.Add(LocalDeviceId, card));
             Assert.Empty(cards.List());
         }
-        catch (DllNotFoundException)
+        catch (Exception exception) when (exception is DllNotFoundException or PlatformNotSupportedException)
         {
             Assert.Skip("The native SQLCipher and ShellKrypt VFS libraries are required.");
         }
@@ -533,11 +538,11 @@ public sealed class VaultFileTests
 
             DateTimeOffset createdAt = DateTimeOffset.FromUnixTimeMilliseconds(1000);
             Guid cardId;
-            using (sqlite3 database = VaultFile.Open(path, password))
+            using (VaultSession database = VaultFile.Open(path, password))
             {
                 var cards = new VaultCardStore(database);
                 cardId = cards.Add(LocalDeviceId, new VaultCardEntry("First card") { ExpiryYear = 2030, Pin = "0123" });
-                Assert.Equal(raw.SQLITE_OK, raw.sqlite3_exec(database, """
+                Assert.Equal(raw.SQLITE_OK, Exec(database, """
                     UPDATE items SET created_at = 1000, updated_at = 1000 WHERE type = 'card';
                     CREATE TEMP TRIGGER reject_card_update BEFORE UPDATE ON cards
                     WHEN NEW.notes = 'reject'
@@ -567,7 +572,7 @@ public sealed class VaultFileTests
                 }));
             }
 
-            using sqlite3 reopened = VaultFile.Open(path, password);
+            using VaultSession reopened = VaultFile.Open(path, password);
             var reopenedCards = new VaultCardStore(reopened);
             VaultCardSummary summary = Assert.Single(reopenedCards.List());
             Assert.Equal(cardId, summary.Id);
@@ -585,7 +590,7 @@ public sealed class VaultFileTests
             Assert.Null(edited.Pin);
             Assert.Equal("Updated notes", edited.Notes);
         }
-        catch (DllNotFoundException)
+        catch (Exception exception) when (exception is DllNotFoundException or PlatformNotSupportedException)
         {
             Assert.Skip("The native SQLCipher and ShellKrypt VFS libraries are required.");
         }
@@ -608,7 +613,7 @@ public sealed class VaultFileTests
 
             long earliestCreationTime = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             Guid id;
-            using (sqlite3 database = VaultFile.Open(path, password))
+            using (VaultSession database = VaultFile.Open(path, password))
             {
                 var store = new VaultTotpStore(database);
                 Assert.Empty(store.List());
@@ -623,7 +628,7 @@ public sealed class VaultFileTests
                 });
             }
 
-            using sqlite3 reopened = VaultFile.Open(path, password);
+            using VaultSession reopened = VaultFile.Open(path, password);
             var reopenedStore = new VaultTotpStore(reopened);
             VaultTotpSummary summary = Assert.Single(reopenedStore.List());
             Assert.Equal(id, summary.Id);
@@ -640,7 +645,7 @@ public sealed class VaultFileTests
             Assert.Equal("46119246", code);
             Assert.Equal(1, secondsRemaining);
         }
-        catch (DllNotFoundException)
+        catch (Exception exception) when (exception is DllNotFoundException or PlatformNotSupportedException)
         {
             Assert.Skip("The native SQLCipher and ShellKrypt VFS libraries are required.");
         }
@@ -665,13 +670,13 @@ public sealed class VaultFileTests
             Guid otherDeviceId = Guid.NewGuid();
             Guid loginId;
             Guid otpId;
-            using (sqlite3 database = VaultFile.Open(path, password))
+            using (VaultSession database = VaultFile.Open(path, password))
             {
                 loginId = new VaultLoginStore(database).Add(LocalDeviceId, "Login", null, null, null, null,
                     totpSecret: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
                 var store = new VaultTotpStore(database);
                 otpId = Assert.Single(store.List()).Id;
-                Assert.Equal(raw.SQLITE_OK, raw.sqlite3_exec(database,
+                Assert.Equal(raw.SQLITE_OK, Exec(database,
                     "UPDATE items SET created_at = 1000, updated_at = 1000 WHERE type = 'otp';"));
 
                 store.Update(otherDeviceId, otpId, Assert.IsType<VaultTotpEntry>(store.Find(otpId)));
@@ -693,7 +698,7 @@ public sealed class VaultFileTests
                 }));
             }
 
-            using sqlite3 reopened = VaultFile.Open(path, password);
+            using VaultSession reopened = VaultFile.Open(path, password);
             var reopenedOtps = new VaultTotpStore(reopened);
             VaultTotpSummary summary = Assert.Single(reopenedOtps.List());
             Assert.Equal(otpId, summary.Id);
@@ -712,7 +717,7 @@ public sealed class VaultFileTests
             Assert.Equal(("46119246", 1), Totp.Generate(edited.Secret,
                 DateTimeOffset.FromUnixTimeSeconds(119), edited.Algorithm, edited.Digits, edited.PeriodSeconds));
         }
-        catch (DllNotFoundException)
+        catch (Exception exception) when (exception is DllNotFoundException or PlatformNotSupportedException)
         {
             Assert.Skip("The native SQLCipher and ShellKrypt VFS libraries are required.");
         }
@@ -750,7 +755,7 @@ public sealed class VaultFileTests
             Assert.Equal(path, Assert.Single(
                 Directory.EnumerateFileSystemEntries(directory.FullName)));
         }
-        catch (DllNotFoundException)
+        catch (Exception exception) when (exception is DllNotFoundException or PlatformNotSupportedException)
         {
             Assert.Skip("The native SQLCipher and ShellKrypt VFS libraries are required.");
         }

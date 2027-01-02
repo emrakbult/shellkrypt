@@ -5,7 +5,7 @@ using static ShellKrypt.Vault.Storage.VaultItemStore;
 
 namespace ShellKrypt.Vault.Storage;
 
-public sealed class VaultCardStore(sqlite3 database)
+public sealed class VaultCardStore(VaultSession session)
 {
     private const string CreateCardsTable = """
         CREATE TABLE IF NOT EXISTS cards (
@@ -21,10 +21,13 @@ public sealed class VaultCardStore(sqlite3 database)
         """;
 
     public Guid Add(Guid deviceId, VaultCardEntry card)
+        => session.Use(database => Add(database, deviceId, card));
+
+    private static Guid Add(sqlite3 database, Guid deviceId, VaultCardEntry card)
     {
         ValidateCard(card);
         return new VaultItemStore(database, deviceId).Add("card", card.Title, CreateCardsTable, idBytes =>
-            WriteCardFields("""
+            WriteCardFields(database, """
                 INSERT INTO cards (item_id, cardholder_name, card_number, expiry_month, expiry_year,
                                    validation_code, pin, notes)
                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8);
@@ -32,6 +35,9 @@ public sealed class VaultCardStore(sqlite3 database)
     }
 
     public Guid Update(Guid deviceId, Guid id, VaultCardEntry card)
+        => session.Use(database => Update(database, deviceId, id, card));
+
+    private static Guid Update(sqlite3 database, Guid deviceId, Guid id, VaultCardEntry card)
     {
         ValidateCard(card);
         ArgumentException.ThrowIfNullOrWhiteSpace(card.Title);
@@ -40,7 +46,7 @@ public sealed class VaultCardStore(sqlite3 database)
         var items = new VaultItemStore(database, deviceId);
         return items.Write(() =>
         {
-            VaultCardEntry current = Find(id) ?? throw new InvalidOperationException("The card no longer exists.");
+            VaultCardEntry current = Find(database, id) ?? throw new InvalidOperationException("The card no longer exists.");
             bool fieldsChanged = current.CardholderName != card.CardholderName || current.CardNumber != card.CardNumber
                 || current.ExpiryMonth != card.ExpiryMonth || current.ExpiryYear != card.ExpiryYear
                 || current.ValidationCode != card.ValidationCode || current.Pin != card.Pin || current.Notes != card.Notes;
@@ -54,7 +60,7 @@ public sealed class VaultCardStore(sqlite3 database)
 
             if (fieldsChanged)
             {
-                WriteCardFields("""
+                WriteCardFields(database, """
                     UPDATE cards SET cardholder_name = ?2, card_number = ?3, expiry_month = ?4, expiry_year = ?5,
                                      validation_code = ?6, pin = ?7, notes = ?8 WHERE item_id = ?1;
                     """, idBytes, card);
@@ -90,7 +96,7 @@ public sealed class VaultCardStore(sqlite3 database)
         }
     }
 
-    private void WriteCardFields(string sql, byte[] idBytes, VaultCardEntry card)
+    private static void WriteCardFields(sqlite3 database, string sql, byte[] idBytes, VaultCardEntry card)
     {
         int result = raw.sqlite3_prepare_v2(database, sql, out sqlite3_stmt statement);
 
@@ -110,6 +116,9 @@ public sealed class VaultCardStore(sqlite3 database)
     }
 
     public IReadOnlyList<VaultCardSummary> List()
+        => session.Use(List);
+
+    private static IReadOnlyList<VaultCardSummary> List(sqlite3 database)
     {
         if (!HasTable(database, "cards"))
         {
@@ -143,6 +152,9 @@ public sealed class VaultCardStore(sqlite3 database)
     }
 
     public VaultCardEntry? Find(Guid id)
+        => session.Use(database => Find(database, id));
+
+    private static VaultCardEntry? Find(sqlite3 database, Guid id)
     {
         if (!HasTable(database, "cards"))
         {

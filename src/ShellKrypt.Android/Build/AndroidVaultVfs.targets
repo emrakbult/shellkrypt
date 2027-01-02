@@ -1,6 +1,7 @@
 <Project>
   <PropertyGroup>
     <ShellKryptAndroidVfsSource>$(MSBuildThisFileDirectory)../../ShellKrypt.Vault/Storage/Native/shellkrypt_vfs.c</ShellKryptAndroidVfsSource>
+    <ShellKryptAndroidFileAccessSource>$(MSBuildThisFileDirectory)../../ShellKrypt.Vault/Storage/Native/shellkrypt_file_access.c</ShellKryptAndroidFileAccessSource>
     <ShellKryptAndroidNdkVersion>30.0.16248370</ShellKryptAndroidNdkVersion>
   </PropertyGroup>
 
@@ -41,7 +42,7 @@
            DestinationFolder="$(_ShellKryptAndroidVfsDirectory)"
            Include="jni/x86_64/libsqlcipher.so" />
 
-    <Exec Command="&quot;$(_ShellKryptClang)&quot; -std=c11 -fPIC -shared -Wl,-z,defs -Wl,-z,max-page-size=16384 -Wl,-soname,libshellkrypt_vfs.so -I&quot;$(_ShellKryptSqliteHeaderDirectory)&quot; &quot;$(ShellKryptAndroidVfsSource)&quot; -L&quot;$(_ShellKryptAndroidVfsDirectory)jni/x86_64&quot; -lsqlcipher -o &quot;$(_ShellKryptAndroidVfsLibrary)&quot;" />
+    <Exec Command="&quot;$(_ShellKryptClang)&quot; -std=c11 -fPIC -shared -Wl,-z,defs -Wl,-z,max-page-size=16384 -Wl,-soname,libshellkrypt_vfs.so -I&quot;$(_ShellKryptSqliteHeaderDirectory)&quot; &quot;$(ShellKryptAndroidVfsSource)&quot; &quot;$(ShellKryptAndroidFileAccessSource)&quot; -L&quot;$(_ShellKryptAndroidVfsDirectory)jni/x86_64&quot; -lsqlcipher -o &quot;$(_ShellKryptAndroidVfsLibrary)&quot;" />
 
     <ItemGroup>
       <AndroidNativeLibrary Include="$(_ShellKryptAndroidVfsLibrary)" Abi="x86_64" />

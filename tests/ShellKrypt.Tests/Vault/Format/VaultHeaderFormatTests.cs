@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using ShellKrypt.Vault.Format;
+using ShellKrypt.Vault.Storage;
 using Xunit;
 
 namespace ShellKrypt.Tests.Vault.Format;
@@ -63,11 +64,15 @@ public sealed class VaultHeaderFormatTests
             }
 
             VaultPublicMetadata result =
-                VaultHeaderFormat.ReadPublicMetadataFromFile(path);
+                VaultFile.ReadPublicMetadata(path);
 
             Assert.Equal(expected.VaultId, result.VaultId);
             Assert.Equal(expected.Name, result.Name);
             Assert.Equal(2u, result.SchemaVersion);
+        }
+        catch (Exception exception) when (exception is DllNotFoundException or PlatformNotSupportedException)
+        {
+            Assert.Skip("Native vault file access is required.");
         }
         finally
         {

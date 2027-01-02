@@ -1,6 +1,7 @@
 <Project>
   <PropertyGroup>
     <ShellKryptVfsSource>$(MSBuildThisFileDirectory)shellkrypt_vfs.c</ShellKryptVfsSource>
+    <ShellKryptFileAccessSource>$(MSBuildThisFileDirectory)shellkrypt_file_access.c</ShellKryptFileAccessSource>
     <ShellKryptSqlCipherDirectory Condition="'$(ShellKryptSqlCipherDirectory)' == '' and Exists('$(HOME)/.local/lib/shellkrypt/sqlcipher/libsqlcipher.so')">$(HOME)/.local/lib/shellkrypt/sqlcipher</ShellKryptSqlCipherDirectory>
   </PropertyGroup>
 
@@ -15,9 +16,9 @@
     <Delete Condition="'$(ShellKryptSqlCipherDirectory)' == '' and Exists('$(TargetDir)SQLCipher-LICENSE.md')"
             Files="$(TargetDir)libsqlcipher.so;$(TargetDir)SQLCipher-LICENSE.md" />
     <Exec Condition="'$(ShellKryptSqlCipherDirectory)' != ''"
-          Command="cc -std=c11 -fPIC -shared -Wl,-z,defs -Wl,-rpath,'$ORIGIN' -I&quot;$(ShellKryptSqlCipherDirectory)&quot; &quot;$(ShellKryptVfsSource)&quot; -o &quot;$(TargetDir)libshellkrypt_vfs.so&quot; -L&quot;$(TargetDir)&quot; -lsqlcipher" />
+          Command="cc -std=c11 -fPIC -shared -Wl,-z,defs -Wl,-rpath,'$ORIGIN' -I&quot;$(ShellKryptSqlCipherDirectory)&quot; &quot;$(ShellKryptVfsSource)&quot; &quot;$(ShellKryptFileAccessSource)&quot; -o &quot;$(TargetDir)libshellkrypt_vfs.so&quot; -L&quot;$(TargetDir)&quot; -lsqlcipher" />
     <Exec Condition="'$(ShellKryptSqlCipherDirectory)' == ''"
-          Command="cc -std=c11 -fPIC -shared -Wl,-z,defs `pkg-config --cflags sqlcipher` &quot;$(ShellKryptVfsSource)&quot; -o &quot;$(TargetDir)libshellkrypt_vfs.so&quot; `pkg-config --libs sqlcipher`" />
+          Command="cc -std=c11 -fPIC -shared -Wl,-z,defs `pkg-config --cflags sqlcipher` &quot;$(ShellKryptVfsSource)&quot; &quot;$(ShellKryptFileAccessSource)&quot; -o &quot;$(TargetDir)libshellkrypt_vfs.so&quot; `pkg-config --libs sqlcipher`" />
     <ItemGroup>
       <FileWrites Include="$(TargetDir)libshellkrypt_vfs.so" />
       <FileWrites Condition="'$(ShellKryptSqlCipherDirectory)' != ''"

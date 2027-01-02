@@ -1,6 +1,7 @@
 using ShellKrypt.Vault.Cryptography;
 using System.Security.Cryptography;
 using ShellKrypt.Vault.Format;
+using ShellKrypt.Vault.Storage;
 using Xunit;
 
 namespace ShellKrypt.Tests.Vault.Cryptography;
@@ -70,12 +71,16 @@ public sealed class VaultKeyWrapperTests
 
             File.WriteAllBytes(path, VaultHeaderFormat.CreateHeader(metadata));
 
-            VaultPublicMetadata loaded = VaultHeaderFormat.ReadPublicMetadataFromFile(path);
+            VaultPublicMetadata loaded = VaultFile.ReadPublicMetadata(path);
 
             byte[] restoredVaultKey = VaultKeyWrapper.UnwrapWithPassword(
                 loaded.WrappedVaultKey, password, loaded.KdfParameters);
 
             Assert.Equal(vaultKey, restoredVaultKey);
+        }
+        catch (Exception exception) when (exception is DllNotFoundException or PlatformNotSupportedException)
+        {
+            Assert.Skip("Native vault file access is required.");
         }
         finally
         {

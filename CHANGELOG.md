@@ -1,5 +1,14 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.33] - 02/01/2027
+
+### Protect vault file access with owned sessions
+
+- Keep SQLCipher connections inside disposable vault sessions and serialize record operations through the session.
+- Identify physical vault files and coordinate access across processes on Linux and Android.
+- Serve metadata from open sessions and block competing opens, password changes, and deletion while a vault is in use.
+- Preserve staged password-change verification and cover SQLite locking, alias paths, and session cleanup with regression tests.
+
 ## [ShellKrypt 0.0.32] - 30/12/2026
 
 ### Track local vault revisions by device

@@ -65,20 +65,4 @@ public static class VaultHeaderFormat
 
         return header;
     }
-
-    public static byte[] ReadMetadataFromFile(string path)
-    {
-        using FileStream file = File.OpenRead(path);
-
-        byte[] header = new byte[HeaderSize];
-        file.ReadExactly(header);
-
-        return ReadMetadata(header).ToArray();
-    }
-
-    public static VaultPublicMetadata ReadPublicMetadataFromFile(string path)
-    {
-        byte[] metadataBytes = ReadMetadataFromFile(path);
-        return VaultMetadataCodec.Decode(metadataBytes);
-    }
 }

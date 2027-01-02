@@ -23,9 +23,6 @@ public static class VaultFile
         ArgumentNullException.ThrowIfNull(passwordBytes);
         ArgumentNullException.ThrowIfNull(description);
 
-        string fullPath = Path.GetFullPath(path);
-        ArgumentException.ThrowIfNullOrWhiteSpace(Path.GetFileName(fullPath), nameof(path));
-
         var parameters = new Argon2idParameters
         {
             Salt = RandomNumberGenerator.GetBytes(16),
@@ -63,7 +60,9 @@ public static class VaultFile
 
         try
         {
-            WriteNewVaultFile(fullPath, header, sqlCipherKey, vaultId);
+            using var access = new VaultFileAccess(path);
+            EnsureNoDatabaseSidecars(access.Path);
+            WriteNewVaultFile(access.Path, header, sqlCipherKey, vaultId);
             return vaultId;
         }
         finally
@@ -72,12 +71,45 @@ public static class VaultFile
         }
     }
 
-    public static sqlite3 Open(string path, byte[] passwordBytes)
+    public static VaultPublicMetadata ReadPublicMetadata(string path)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        using var access = new VaultFileAccess(path);
+        using VaultFileAccess.FileLease file = access.LockFile();
+        return VaultMetadataCodec.Decode(file.ReadMetadata());
+    }
+
+    public static VaultSession Open(string path, byte[] passwordBytes)
+    {
         ArgumentNullException.ThrowIfNull(passwordBytes);
 
-        VaultPublicMetadata metadata = DecodeSupportedMetadata(VaultHeaderFormat.ReadMetadataFromFile(path));
+        using var access = new VaultFileAccess(path);
+        VaultFileAccess.FileLease file = access.LockFile();
+        try
+        {
+            byte[] metadata = file.ReadMetadata();
+            access.VerifyPath(file);
+            sqlite3 database = OpenVerifiedDatabase(access.Path, metadata, passwordBytes);
+            try
+            {
+                access.VerifyPath(file);
+                return new VaultSession(database, file, metadata);
+            }
+            catch
+            {
+                database.Dispose();
+                throw;
+            }
+        }
+        catch
+        {
+            file.Dispose();
+            throw;
+        }
+    }
+
+    private static sqlite3 OpenVerifiedDatabase(string path, byte[] metadataBytes, byte[] passwordBytes)
+    {
+        VaultPublicMetadata metadata = DecodeSupportedMetadata(metadataBytes);
         byte[] vaultKey = VaultKeyWrapper.UnwrapWithPassword(
             metadata.WrappedVaultKey, passwordBytes, metadata.KdfParameters);
 
@@ -119,7 +151,6 @@ public static class VaultFile
     }
 
     /// <summary>Changes the master password of a closed vault.</summary>
-    /// <remarks>The caller must keep the vault closed to other operations until the file is replaced.</remarks>
     public static void ChangePassword(string path, byte[] currentPassword, byte[] newPassword)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -127,53 +158,66 @@ public static class VaultFile
         ArgumentNullException.ThrowIfNull(newPassword);
         ArgumentOutOfRangeException.ThrowIfZero(newPassword.Length, nameof(newPassword));
 
-        string fullPath = Path.GetFullPath(path);
-        EnsureNoDatabaseSidecars(fullPath);
-        string temporaryPath = GetTemporaryVaultPath(fullPath);
+        using var access = new VaultFileAccess(path);
+        using VaultFileAccess.FileLease source = access.LockFile();
+        EnsureNoDatabaseSidecars(access.Path);
+        string temporaryPath = GetTemporaryVaultPath(access.Path);
         bool temporaryFileCreated = false;
 
         try
         {
-            using (FileStream source = File.Open(fullPath, FileMode.Open, FileAccess.Read, FileShare.None))
+            VaultPublicMetadata metadata = DecodeSupportedMetadata(source.ReadMetadata());
+            byte[] vaultKey = VaultKeyWrapper.UnwrapWithPassword(
+                metadata.WrappedVaultKey, currentPassword, metadata.KdfParameters);
+            byte[] newHeader;
+            try
             {
-                byte[] oldHeader = new byte[VaultHeaderFormat.HeaderSize];
-                source.ReadExactly(oldHeader);
-                VaultPublicMetadata metadata = DecodeSupportedMetadata(
-                    VaultHeaderFormat.ReadMetadata(oldHeader).ToArray());
-                byte[] vaultKey = VaultKeyWrapper.UnwrapWithPassword(
-                    metadata.WrappedVaultKey, currentPassword, metadata.KdfParameters);
-
-                byte[] newHeader;
-                try
-                {
-                    newHeader = CreateRewrappedHeader(metadata, vaultKey, newPassword);
-                }
-                finally
-                {
-                    CryptographicOperations.ZeroMemory(vaultKey);
-                }
-
-                var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-                if (!OperatingSystem.IsWindows())
-                {
-                    options.UnixCreateMode = File.GetUnixFileMode(source.SafeFileHandle);
-                }
-
-                using (var replacement = new FileStream(temporaryPath, options))
-                {
-                    temporaryFileCreated = true;
-                    replacement.Write(newHeader);
-                    source.Position = VaultHeaderFormat.HeaderSize;
-                    source.CopyTo(replacement);
-                    replacement.Flush(flushToDisk: true);
-                }
-
-                using sqlite3 verified = Open(temporaryPath, newPassword);
+                newHeader = CreateRewrappedHeader(metadata, vaultKey, newPassword);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(vaultKey);
             }
 
-            EnsureNoDatabaseSidecars(fullPath);
+            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+            if (!OperatingSystem.IsWindows())
+            {
+                options.UnixCreateMode = File.GetUnixFileMode(source.Handle);
+            }
+
+            using (var replacement = new FileStream(temporaryPath, options))
+            {
+                temporaryFileCreated = true;
+                replacement.Write(newHeader);
+                byte[] buffer = new byte[81920];
+                long offset = VaultHeaderFormat.HeaderSize;
+                int read;
+                while ((read = RandomAccess.Read(source.Handle, buffer, offset)) != 0)
+                {
+                    replacement.Write(buffer.AsSpan(0, read));
+                    offset += read;
+                }
+
+                replacement.Flush(flushToDisk: true);
+            }
+
+            // The staged file has a private path and is still covered by the directory lock.
+            byte[] stagedMetadata;
+            using (FileStream staged = File.OpenRead(temporaryPath))
+            {
+                byte[] header = new byte[VaultHeaderFormat.HeaderSize];
+                staged.ReadExactly(header);
+                stagedMetadata = VaultHeaderFormat.ReadMetadata(header).ToArray();
+            }
+
+            using (OpenVerifiedDatabase(temporaryPath, stagedMetadata, newPassword))
+            {
+            }
+
+            EnsureNoDatabaseSidecars(access.Path);
             EnsureNoDatabaseSidecars(temporaryPath);
-            File.Replace(temporaryPath, fullPath, destinationBackupFileName: null);
+            access.VerifyPath(source);
+            File.Replace(temporaryPath, access.Path, destinationBackupFileName: null);
             temporaryFileCreated = false;
         }
         finally
@@ -190,8 +234,18 @@ public static class VaultFile
 
     public static void Delete(string path)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        File.Delete(path);
+        using var access = new VaultFileAccess(path);
+        try
+        {
+            using VaultFileAccess.FileLease file = access.LockFile();
+            EnsureNoDatabaseSidecars(access.Path);
+            access.VerifyPath(file);
+            File.Delete(access.Path);
+        }
+        catch (FileNotFoundException)
+        {
+            // Deleting an already absent vault is idempotent.
+        }
     }
 
     private static VaultPublicMetadata DecodeSupportedMetadata(ReadOnlyMemory<byte> metadataBytes)
@@ -233,7 +287,7 @@ public static class VaultFile
     {
         if (File.Exists(path + "-journal") || File.Exists(path + "-wal") || File.Exists(path + "-shm"))
         {
-            throw new IOException("Open and lock the vault to finish SQLite recovery before changing the password.");
+            throw new IOException("Open and lock the vault to finish SQLite recovery before modifying the vault file.");
         }
     }
 
