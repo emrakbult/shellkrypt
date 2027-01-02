@@ -7,8 +7,6 @@ namespace ShellKrypt.Vault.Storage;
 
 public static class VaultFile
 {
-    private const uint SupportedSchemaVersion = 1;
-
     public static Guid Create(
         string path,
         string name,
@@ -41,7 +39,7 @@ public static class VaultFile
             var metadata = new VaultPublicMetadata
             {
                 VaultId = vaultId,
-                SchemaVersion = SupportedSchemaVersion,
+                SchemaVersion = VaultDatabaseSchema.Version,
                 Name = name,
                 Description = description,
                 KdfParameters = parameters,
@@ -61,8 +59,7 @@ public static class VaultFile
         try
         {
             using var access = new VaultFileAccess(path);
-            EnsureNoDatabaseSidecars(access.Path);
-            WriteNewVaultFile(access.Path, header, sqlCipherKey, vaultId);
+            WriteNewVaultFile(access, header, sqlCipherKey, vaultId);
             return vaultId;
         }
         finally
@@ -135,7 +132,15 @@ public static class VaultFile
 
         try
         {
-            if (VaultDatabaseMetadata.ReadVaultId(database) != metadata.VaultId)
+            (Guid databaseVaultId, uint databaseSchemaVersion) = VaultDatabaseMetadata.Read(database);
+            if (databaseSchemaVersion != metadata.SchemaVersion)
+            {
+                throw new InvalidDataException(
+                    $"Vault schema version {metadata.SchemaVersion} in the public header does not match " +
+                    $"the encrypted database schema version {databaseSchemaVersion}.");
+            }
+
+            if (databaseVaultId != metadata.VaultId)
             {
                 throw new InvalidDataException(
                     "The vault ID in the public header does not match the database.");
@@ -251,7 +256,7 @@ public static class VaultFile
     private static VaultPublicMetadata DecodeSupportedMetadata(ReadOnlyMemory<byte> metadataBytes)
     {
         VaultPublicMetadata metadata = VaultMetadataCodec.Decode(metadataBytes);
-        if (metadata.SchemaVersion != SupportedSchemaVersion)
+        if (metadata.SchemaVersion != VaultDatabaseSchema.Version)
         {
             throw new NotSupportedException(
                 $"Vault schema version {metadata.SchemaVersion} is not supported.");
@@ -294,9 +299,11 @@ public static class VaultFile
     private static string GetTemporaryVaultPath(string path)
         => Path.Combine(Path.GetDirectoryName(path)!, $".shellkrypt-{Guid.NewGuid():N}.tmp");
 
-    private static void WriteNewVaultFile(
-        string path, byte[] header, ReadOnlySpan<byte> sqlCipherKey, Guid vaultId)
+    internal static void WriteNewVaultFile(
+        VaultFileAccess access, byte[] header, ReadOnlySpan<byte> sqlCipherKey, Guid vaultId)
     {
+        string path = access.Path;
+        EnsureNoDatabaseSidecars(path);
         string temporaryPath = GetTemporaryVaultPath(path);
 
         var stream = new FileStream(
@@ -320,7 +327,7 @@ public static class VaultFile
                         $"Could not set the vault journal mode. SQLite result: {result}.");
                 }
 
-                VaultDatabaseMetadata.Initialize(database, vaultId);
+                VaultDatabaseSchema.Initialize(database, vaultId);
             }
 
             File.Move(temporaryPath, path, overwrite: false);

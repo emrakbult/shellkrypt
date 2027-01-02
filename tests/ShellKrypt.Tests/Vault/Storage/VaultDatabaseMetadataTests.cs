@@ -7,7 +7,7 @@ namespace ShellKrypt.Tests.Vault.Storage;
 public sealed class VaultDatabaseMetadataTests
 {
     [Fact]
-    public void ReadVaultIdReturnsInitializedIdAfterReopening()
+    public void ReadReturnsInitializedIdAndSchemaVersionAfterReopening()
     {
         try
         {
@@ -30,13 +30,11 @@ public sealed class VaultDatabaseMetadataTests
             using (sqlite3 database = SqlCipherRuntime.OpenDatabase(
                 path, key, createIfMissing: true))
             {
-                VaultDatabaseMetadata.Initialize(database, expectedId);
+                VaultDatabaseSchema.Initialize(database, expectedId);
             }
 
             using sqlite3 reopened = SqlCipherRuntime.OpenDatabase(path, key);
-            Guid actualId = VaultDatabaseMetadata.ReadVaultId(reopened);
-
-            Assert.Equal(expectedId, actualId);
+            Assert.Equal((expectedId, 2u), VaultDatabaseMetadata.Read(reopened));
         }
         finally
         {
@@ -45,7 +43,7 @@ public sealed class VaultDatabaseMetadataTests
     }
 
     [Fact]
-    public void ReadVaultIdRejectsMultipleVaultIds()
+    public void ReadRejectsMultipleMetadataRows()
     {
         try
         {
@@ -60,19 +58,14 @@ public sealed class VaultDatabaseMetadataTests
         using sqlite3 database = SqlCipherRuntime.OpenDatabase(
             ":memory:", key, createIfMissing: true);
 
-        Guid vaultId = Guid.Parse("00112233-4455-4677-8899-aabbccddeeff");
-        VaultDatabaseMetadata.Initialize(database, vaultId);
-
         int result = raw.sqlite3_exec(database, """
-        INSERT INTO vault_metadata (vault_id)
-        VALUES (X'00112233445546778899AABBCCDDEE00');
-        """);
-
+            CREATE TABLE vault_metadata (singleton, vault_id, schema_version);
+            INSERT INTO vault_metadata VALUES
+                (1, X'00112233445546778899AABBCCDDEEFF', 2),
+                (1, X'00112233445546778899AABBCCDDEE00', 2);
+            """);
         Assert.Equal(raw.SQLITE_OK, result);
 
-        Assert.Throws<InvalidDataException>(() =>
-        {
-            _ = VaultDatabaseMetadata.ReadVaultId(database);
-        });
+        Assert.Throws<InvalidDataException>(() => VaultDatabaseMetadata.Read(database));
     }
 }

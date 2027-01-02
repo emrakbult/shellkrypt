@@ -38,7 +38,7 @@ public sealed class VaultFileTests
             var metadata = new VaultPublicMetadata
             {
                 VaultId = vaultId,
-                SchemaVersion = 1,
+                SchemaVersion = VaultDatabaseSchema.Version,
                 Name = "Test vault",
                 KdfParameters = parameters,
                 KeyWrapAlgorithm = "AES-256-KWP",
@@ -53,7 +53,7 @@ public sealed class VaultFileTests
                 path, sqlCipherKey, vfsName: "shellkrypt"))
             {
                 Guid databaseVaultId = vaultIdsMatch ? vaultId : Guid.NewGuid();
-                VaultDatabaseMetadata.Initialize(database, databaseVaultId);
+                VaultDatabaseSchema.Initialize(database, databaseVaultId);
             }
 
             if (!vaultIdsMatch)
@@ -108,6 +108,8 @@ public sealed class VaultFileTests
             using (VaultSession database = VaultFile.Open(path, password))
             {
                 Assert.Equal(vaultId, database.PublicMetadata.VaultId);
+                Assert.Equal(2u, database.PublicMetadata.SchemaVersion);
+                Assert.Equal((vaultId, 2u), database.Use(VaultDatabaseMetadata.Read));
             }
 
             Assert.Equal(path, Assert.Single(
@@ -172,6 +174,9 @@ public sealed class VaultFileTests
             {
                 VaultLoginEntry login = Assert.IsType<VaultLoginEntry>(new VaultLoginStore(reopened).Find(loginId));
                 Assert.Equal("Saved password", login.Password);
+                Assert.Equal(2u, reopened.PublicMetadata.SchemaVersion);
+                Assert.Equal((vaultId, 2u), reopened.Use(VaultDatabaseMetadata.Read));
+                Assert.Equal(1L, ReadItemCounter(reopened, loginId, LocalDeviceId));
             }
 
             Assert.Equal(path, Assert.Single(Directory.EnumerateFileSystemEntries(directory.FullName)));
@@ -339,7 +344,7 @@ public sealed class VaultFileTests
         => session.Use(database =>
         {
             int result = raw.sqlite3_prepare_v2(database, """
-                SELECT counter FROM item_versions WHERE item_id = ?1 AND device_id = ?2;
+                SELECT counter FROM item_versions WHERE item_id = ?1 AND actor_id = ?2;
                 """, out sqlite3_stmt statement);
             using (statement)
             {

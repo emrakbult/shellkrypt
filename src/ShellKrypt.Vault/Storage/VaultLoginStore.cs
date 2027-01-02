@@ -7,18 +7,6 @@ namespace ShellKrypt.Vault.Storage;
 
 public sealed class VaultLoginStore(VaultSession session)
 {
-    private const string CreateLoginsTable = """
-        CREATE TABLE IF NOT EXISTS logins (
-            item_id BLOB PRIMARY KEY NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-            url TEXT,
-            username TEXT,
-            email TEXT,
-            password TEXT,
-            notes TEXT,
-            otp_item_id BLOB REFERENCES otps(item_id) ON DELETE SET NULL
-        );
-        """;
-
     public static string? NormalizeWebsite(string? text)
     {
         if (string.IsNullOrWhiteSpace(text))
@@ -44,9 +32,8 @@ public sealed class VaultLoginStore(VaultSession session)
         string? password, string? notes, string? username, string? totpSecret)
     {
         var items = new VaultItemStore(database, deviceId);
-        return items.Add("login", title, CreateLoginsTable, idBytes =>
+        return items.Add("login", title, idBytes =>
         {
-            VaultTotpStore.EnsureTable(database);
             var entry = new VaultLoginEntry(title, url, email, password, notes, username);
             Guid? otpItemId = totpSecret is null ? null : InsertLinkedTotp(database, items, entry, totpSecret);
 
@@ -138,11 +125,6 @@ public sealed class VaultLoginStore(VaultSession session)
 
     private static IReadOnlyList<VaultLoginSummary> List(sqlite3 database)
     {
-        if (!HasTable(database, "logins"))
-        {
-            return [];
-        }
-
         int result = raw.sqlite3_prepare_v2(database, """
             SELECT items.id, items.title, logins.email, logins.username, items.created_at
             FROM items JOIN logins ON items.id = logins.item_id
@@ -175,11 +157,6 @@ public sealed class VaultLoginStore(VaultSession session)
 
     private static VaultLoginEntry? Find(sqlite3 database, Guid id)
     {
-        if (!HasTable(database, "logins"))
-        {
-            return null;
-        }
-
         int result = raw.sqlite3_prepare_v2(database, """
             SELECT items.title, logins.url, logins.email, logins.password, logins.notes,
                    logins.username, logins.otp_item_id

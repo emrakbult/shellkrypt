@@ -7,26 +7,13 @@ namespace ShellKrypt.Vault.Storage;
 
 public sealed class VaultCardStore(VaultSession session)
 {
-    private const string CreateCardsTable = """
-        CREATE TABLE IF NOT EXISTS cards (
-            item_id BLOB PRIMARY KEY NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-            cardholder_name TEXT,
-            card_number TEXT,
-            expiry_month INTEGER CONSTRAINT cards_expiry_month CHECK (expiry_month BETWEEN 1 AND 12),
-            expiry_year INTEGER,
-            validation_code TEXT,
-            pin TEXT,
-            notes TEXT
-        );
-        """;
-
     public Guid Add(Guid deviceId, VaultCardEntry card)
         => session.Use(database => Add(database, deviceId, card));
 
     private static Guid Add(sqlite3 database, Guid deviceId, VaultCardEntry card)
     {
         ValidateCard(card);
-        return new VaultItemStore(database, deviceId).Add("card", card.Title, CreateCardsTable, idBytes =>
+        return new VaultItemStore(database, deviceId).Add("card", card.Title, idBytes =>
             WriteCardFields(database, """
                 INSERT INTO cards (item_id, cardholder_name, card_number, expiry_month, expiry_year,
                                    validation_code, pin, notes)
@@ -120,11 +107,6 @@ public sealed class VaultCardStore(VaultSession session)
 
     private static IReadOnlyList<VaultCardSummary> List(sqlite3 database)
     {
-        if (!HasTable(database, "cards"))
-        {
-            return [];
-        }
-
         int result = raw.sqlite3_prepare_v2(database, """
             SELECT items.id, items.title, cards.cardholder_name, items.created_at
             FROM items JOIN cards ON items.id = cards.item_id
@@ -156,11 +138,6 @@ public sealed class VaultCardStore(VaultSession session)
 
     private static VaultCardEntry? Find(sqlite3 database, Guid id)
     {
-        if (!HasTable(database, "cards"))
-        {
-            return null;
-        }
-
         int result = raw.sqlite3_prepare_v2(database, """
             SELECT items.title, cards.cardholder_name, cards.card_number, cards.expiry_month,
                    cards.expiry_year, cards.validation_code, cards.pin, cards.notes

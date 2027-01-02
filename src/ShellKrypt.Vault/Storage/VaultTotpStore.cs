@@ -8,25 +8,6 @@ namespace ShellKrypt.Vault.Storage;
 
 public sealed class VaultTotpStore(VaultSession session)
 {
-    private const string CreateOtpsTable = """
-        CREATE TABLE IF NOT EXISTS otps (
-            item_id BLOB PRIMARY KEY NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-            account_name TEXT,
-            secret TEXT NOT NULL CONSTRAINT otps_secret_not_empty CHECK (length(secret) > 0),
-            otp_type TEXT NOT NULL CONSTRAINT otps_type CHECK (otp_type IN ('totp', 'hotp')),
-            algorithm TEXT NOT NULL DEFAULT 'SHA1'
-                CONSTRAINT otps_algorithm CHECK (algorithm IN ('SHA1', 'SHA256', 'SHA512')),
-            digits INTEGER NOT NULL DEFAULT 6 CONSTRAINT otps_digits_positive CHECK (digits > 0),
-            period INTEGER CONSTRAINT otps_period_positive CHECK (period > 0),
-            counter INTEGER CONSTRAINT otps_counter_non_negative CHECK (counter >= 0),
-            notes TEXT,
-            CONSTRAINT otps_mode_fields CHECK (
-                (otp_type = 'totp' AND period IS NOT NULL AND counter IS NULL)
-                OR (otp_type = 'hotp' AND counter IS NOT NULL AND period IS NULL)
-            )
-        );
-        """;
-
     public Guid Add(Guid deviceId, VaultTotpEntry entry)
         => session.Use(database =>
         {
@@ -72,14 +53,11 @@ public sealed class VaultTotpStore(VaultSession session)
         });
     }
 
-    internal static void EnsureTable(sqlite3 database)
-        => CheckResult(raw.sqlite3_exec(database, CreateOtpsTable), "initialize the OTP table");
-
     internal static Guid Insert(sqlite3 database, VaultItemStore items, VaultTotpEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
         Totp.Validate(entry.Secret, entry.Algorithm, entry.Digits, entry.PeriodSeconds);
-        return items.Insert("otp", entry.Title, CreateOtpsTable, idBytes =>
+        return items.Insert("otp", entry.Title, idBytes =>
             WriteTotpFields(database, """
                 INSERT INTO otps (item_id, account_name, secret, otp_type, algorithm, digits, period, notes)
                 VALUES (?1, ?2, ?3, 'totp', ?4, ?5, ?6, ?7);
@@ -109,11 +87,6 @@ public sealed class VaultTotpStore(VaultSession session)
 
     private static IReadOnlyList<VaultTotpSummary> List(sqlite3 database)
     {
-        if (!HasTable(database, "otps"))
-        {
-            return [];
-        }
-
         int result = raw.sqlite3_prepare_v2(database, """
             SELECT items.id, items.title, otps.account_name, items.created_at
             FROM items JOIN otps ON items.id = otps.item_id
@@ -145,11 +118,6 @@ public sealed class VaultTotpStore(VaultSession session)
 
     private static VaultTotpEntry? Find(sqlite3 database, Guid id)
     {
-        if (!HasTable(database, "otps"))
-        {
-            return null;
-        }
-
         int result = raw.sqlite3_prepare_v2(database, """
             SELECT items.title, otps.account_name, otps.secret, otps.algorithm,
                    otps.digits, otps.period, otps.notes

@@ -1,5 +1,16 @@
 # ShellKrypt: Changelog
 
+## [ShellKrypt 0.0.34] - 02/01/2027
+
+### Initialize and verify vault database schema version 2
+
+- Create all seven vault tables and the encrypted metadata record in one transaction before publishing the new vault file.
+- Verify the supported public schema version before unlock, then match the encrypted schema version and vault ID. Keep the `SKVAULT1` container and staged password-change flow.
+- Remove schema creation and table probes from the login, card, and TOTP stores.
+- Make item lifecycle rows the parent of payloads and version vectors so tombstones retain their counters after payload removal.
+- Store version components under `actor_id` and enforce positive signed 64-bit integer counters and UUIDv4 identifiers.
+- Cover schema integrity, unsupported files, failed initialization and writes, and password changes with regression tests.
+
 ## [ShellKrypt 0.0.33] - 02/01/2027
 
 ### Protect vault file access with owned sessions
